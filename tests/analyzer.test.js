@@ -1,0 +1,109 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../public/analyzer.js';
+const A = globalThis.PhishScope;
+
+const scams = [
+  'https://str-semakan.rqgapk.com/', 'https://bantuan-str.xyz/', 'https://semakan-lhdn.com/', 'https://pdrm-saman.qwpkz.shop/',
+  'https://maybank2u-verify.com/', 'https://edevlet-iade.site/', 'hxxp://paypa1-secure-login[.]xyz/verify/account',
+  'https://accounts.google.com.security-check.top/update?next=https://evil.example', 'https://xn--pple-43d.com/',
+  'https://user@secure.microsoft-online.verify-account.click/invoice.zip', 'http://192.168.4.20:8080/login.php',
+  'https://bansos-kemensos.vercel.app/', 'https://maybank2u.com.my.secure-verify.top/m2u/login', 'javascript:alert(1)',
+  'https://pos-laju-bungkusan.icu/redelivery/bayaran', 'https://touchngo-ewallet-reward.cfd/claim',
+];
+const safe = [
+  'https://www.hasil.gov.my/', 'https://bantuantunai.hasil.gov.my/', 'https://github.com/', 'https://www.google.com/', 'https://twitch.tv/',
+  'https://xkcd.com/', 'https://www.maybank2u.com.my/', 'https://shopee.com.my/', 'https://www.nytimes.com/', 'https://stripe.com/docs',
+  'https://www.turkiye.gov.tr/', 'https://news.ycombinator.com/', 'https://www.bbc.co.uk/news', 'https://www.amazon.com/gp/cart',
+  'https://jkm.gov.my/', 'https://zxing.org/', 'https://www.dropbox.com/', 'https://pkg.go.dev/', 'https://wikipedia.org/wiki/STR',
+  'https://www.paypal.com/signin', 'https://kwsp.gov.my/', 'https://www.cimbclicks.com.my/', 'https://www.mysejahtera.gov.my/',
+  'https://www.strava.com/', 'https://www.spotify.com/', 'https://www.lazada.com.my/', 'https://www.mbsb.com.my/',
+];
+
+test('scam links score suspicious or worse', () => {
+  for (const u of scams) {
+    const r = A.analyzeUrl(u);
+    assert.ok(!r.error, u + ' errored');
+    assert.ok(r.score >= 35, `${u} scored ${r.score}: ${r.findings.map(f => f.id)}`);
+  }
+});
+
+test('ordinary sites stay low', () => {
+  for (const u of safe) {
+    const r = A.analyzeUrl(u);
+    assert.ok(!r.error, u + ' errored');
+    assert.ok(r.score < 15, `${u} scored ${r.score}: ${r.findings.map(f => f.id)}`);
+  }
+});
+
+test('the reported STR link is caught for the right reasons', () => {
+  const ids = A.analyzeUrl('https://str-semakan.rqgapk.com/').findings.map(f => f.id);
+  for (const id of ['gov-scheme', 'random', 'apk']) assert.ok(ids.includes(id), id);
+});
+
+test('bad input gives an error code, not a crash', () => {
+  for (const [input, code] of [['', 'empty'], ['   ', 'empty'], ['not a url ::', 'notlink'], ['x'.repeat(5000), 'toolong'], ['mailto:a@b.c', 'notlink'], ['http://', 'notlink']])
+    assert.equal(A.analyzeUrl(input).error, code, JSON.stringify(input));
+});
+
+test('defanged links are read and real domains found', () => {
+  const r = A.analyzeUrl('hxxps://login.example[.]co[.]uk/path');
+  assert.equal(r.host, 'login.example.co.uk');
+  assert.equal(r.registered, 'example.co.uk');
+  assert.equal(A.defang('https://a.b/c'), 'hxxps://a[.]b/c');
+});
+
+test('click prediction', () => {
+  const ids = l => A.predictOutcome(A.analyzeUrl(l)).map(s => s.id);
+  assert.deepEqual(ids('https://str-semakan.rqgapk.com/'), ['o-dl-apk', 'o-gov']);
+  assert.ok(ids('https://bit.ly/abc').includes('o-hidden'));
+  assert.ok(ids('https://paypa1.com/login').includes('o-fake-login'));
+  assert.deepEqual(ids('https://github.com/'), ['o-normal']);
+  // What the server saw takes priority over the prediction.
+  const live = { redirects: { hops: [{ url: 'https://a.example/', status: 302 }, { url: 'https://b.example/', status: 200 }], final: 'https://b.example/', page: { title: 'Log in', password: true, otp: true, telegram: true } } };
+  const seen = A.predictOutcome(A.analyzeUrl('https://a.example/'), live);
+  assert.ok(seen.every(s => s.seen));
+  assert.deepEqual(seen.map(s => s.id), ['o-redirects', 'o-title', 'o-asks', 'o-telegram']);
+  assert.deepEqual(seen.find(s => s.id === 'o-asks').p.asks, ['password', 'otp']);
+  // When the site can't be reached, say so and still show what the link suggests.
+  const down = A.predictOutcome(A.analyzeUrl('https://str-semakan.rqgapk.com/'), { redirects: { hops: [{ url: 'x', error: 'timed out' }], final: 'x' } });
+  assert.deepEqual(down.map(s => [s.id, s.seen]), [['o-unreachable', true], ['o-dl-apk', false], ['o-gov', false]]);
+});
+
+test('email headers: sender IP, auth results and spoofing signs', () => {
+  const h = `Received: from mx.example.net (mx.example.net [10.0.0.5])
+	by mail.victim.com with ESMTP id 123; Mon, 1 Dec 2026 10:00:00 +0000
+Received: from evil-host.example (unknown [185.220.101.45])
+	by mx.example.net with SMTP; Mon, 1 Dec 2026 09:59:58 +0000
+Authentication-Results: mx.victim.com; spf=softfail smtp.mailfrom=paypal.com; dkim=none; dmarc=fail header.from=paypal.com
+From: "PayPal Security" <service@paypal-alerts.co>
+Reply-To: helpdesk.recover@gmail.com
+Subject: Your account is limited
+
+body`;
+  const m = A.analyzeHeaders(h);
+  assert.equal(m.senderIp, '185.220.101.45');
+  assert.equal(m.senderSource, 'received');
+  assert.deepEqual([m.spf, m.dkim, m.dmarc], ['softfail', 'none', 'fail']);
+  const ids = m.findings.map(f => f.id);
+  for (const id of ['m-dmarc', 'm-claims', 'm-replyto', 'm-dkim', 'm-spf-weak']) assert.ok(ids.includes(id), id);
+  assert.equal(m.level, 'danger');
+  assert.equal(A.analyzeHeaders('hello there').error, 'noheaders');
+  assert.equal(A.analyzeHeaders('').error, 'noheaders');
+});
+
+test('X-Originating-IP wins, private IPs are skipped', () => {
+  const m = A.analyzeHeaders('Received: from a (a [192.168.1.2]) by b; x\nX-Originating-IP: [203.0.113.9]\nFrom: a@b.com\n\n');
+  assert.equal(m.senderIp, '203.0.113.9');
+  assert.equal(m.senderSource, 'xorig');
+});
+
+test('links are pulled out of message text', () => {
+  assert.deepEqual(A.extractLinks('Click hxxps://bad[.]com/x or www.foo.com/login and evil.xyz/a. Also bit.ly/3pPx9Qa'),
+    ['hxxps://bad[.]com/x', 'www.foo.com/login', 'evil.xyz/a', 'bit.ly/3pPx9Qa']);
+});
+
+test('private address detection', () => {
+  for (const ip of ['10.1.2.3', '127.0.0.1', '192.168.0.1', '172.16.5.5', '169.254.1.1', '100.64.0.1', '::1', 'fe80::1', 'fd00::1', '::ffff:10.0.0.1']) assert.ok(A.isPrivateIP(ip), ip);
+  for (const ip of ['8.8.8.8', '185.220.101.45', '2606:4700::1111']) assert.ok(!A.isPrivateIP(ip), ip);
+});

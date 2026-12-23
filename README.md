@@ -1,63 +1,82 @@
 # PhishScope
 
-A web app that checks suspicious links and emails without opening them.
+Check a link, a QR code or an email for scams **before** you click, scan or pay. English and Bahasa Melayu.
 
-## What it does
+PhishScope reads what you give it without opening it in your browser, then tells you:
 
-| Feature | How |
+- **How risky it is**: a 0–100 score with every reason listed.
+- **What happens if you click**: for example "downloads an Android app", "shows a fake government page", "asks for your password and TAC", "sends what you type to a Telegram bot". Steps the server actually saw are marked separately from steps predicted from the link.
+- **Where it comes from**: the real owner domain, the server's city and country, the hosting company and its registered address, the abuse address to report it to, when the domain was registered and by which registrar.
+- **What to do**: advice matched to what was found, an "already clicked" checklist, and where to report it (NSRC 997, Semak Mule and Cyber999 in Malaysia, plus international options).
+
+## What it checks
+
+| Input | Checks |
 |---|---|
-| Scan a phishing link | 20+ checks: lookalike domains (paypa1, Cyrillic letters), brand names on the wrong domain, IP hosts, "@" tricks, shorteners, free hosting, risky endings, redirect parameters, dangerous file types, pressure words |
-| Where it comes from | Real owner domain, hosting IP, country and network, registration date and registrar, name servers, redirect chain, TLS certificate |
-| Sender IP | Paste the email source: walks the `Received:` chain to the first public IP, shows SPF / DKIM / DMARC, Reply-To and display-name spoofing |
-| Advice | Steps that match what was found, plus an "already clicked" checklist |
-| Extras | Scans every link inside a pasted email, defanged safe copies, copyable plain-text report, recent-checks history (stays in the browser), blocklist checks |
+| **Link** | Look-alike spellings (`paypa1`, Cyrillic letters), brand names on the wrong domain, government names on non-government sites (STR, LHDN, JPJ, PDRM, KWSP and others in 7 countries), random throwaway domains, APK downloads, `@` tricks, IP hosts, shorteners, free site builders, risky endings, redirect parameters, dangerous files, pressure words in English, Malay, Indonesian, Turkish, Spanish and Portuguese |
+| **QR code** (photo, screenshot or pasted image) | Web links (then the full link check), DuitNow / PayNow / PromptPay / QRIS / UPI payment codes with **checksum verification** (catches edited codes) and merchant name, city and amount; WhatsApp, Telegram and Discord **login codes** (account take-over); Wi-Fi, phone, SMS, crypto, app-install codes |
+| **Email source** | Sender IP from the `Received:` chain, SPF / DKIM / DMARC results, faked display names, Reply-To going elsewhere, free mailboxes posing as companies; every link inside is scanned |
+| **Live lookups** (website or server) | Hosting IP, city, country, network, hosting company and address, abuse contact, domain age, registrar, registrant (when public), redirect chain, downloads, password / OTP / TAC / card / IC-number fields, forms posting to other sites, Telegram bots, brand named in page title, TLS certificate (Node only), Google Safe Browsing / VirusTotal / URLhaus with free API keys |
+
+QR images and emails are read on the visitor's device and never uploaded. Only the domain and IP are sent to public lookup services.
 
 ## Put it online free (Cloudflare Pages)
 
-You get a free address like `phishscope.pages.dev`, with live lookups included (the `functions/` folder runs them on Cloudflare).
+You get an address like `phishscope.pages.dev`, with live lookups included.
 
-**Option A: from GitHub (updates itself on every push)**
+**From GitHub (updates on every push):**
 1. Put this folder in a GitHub repository.
-2. In the Cloudflare dashboard: Workers & Pages › Create › Pages › Connect to Git, and pick the repository.
+2. Cloudflare dashboard › Workers & Pages › Create › Pages › Connect to Git, pick the repository.
 3. Framework preset: None. Build command: leave empty. Build output directory: `public`.
 4. Save and Deploy.
 
-**Option B: from your computer**
+**From your computer:** `npx wrangler login`, then `npx wrangler pages deploy`.
 
-    npx wrangler login
-    npx wrangler pages deploy
+**After deploying:**
+- *Blocklists (optional):* Settings › Variables and Secrets › add `GSB_API_KEY`, `VT_API_KEY` or `URLHAUS_KEY` as **secrets**, then redeploy.
+- *Rate limit (recommended before sharing widely):* Security › WAF › Rate limiting rules › paths starting with `/api/`, about 20 requests per minute per IP. Needs a custom domain on Cloudflare; the app also has a softer built-in limit.
+- *Check:* open the site; the header should say "Live lookups on" and "Post-quantum protected connection" in a recent browser.
 
-**Optional blocklist keys:** in the project's Settings › Variables and Secrets, add `GSB_API_KEY`, `VT_API_KEY` or `URLHAUS_KEY` as secrets, then redeploy.
-
-**Protect it from abuse:** in Security › WAF › Rate limiting rules, add one rule for paths starting with `/api/`, for example 20 requests per minute per IP (the free plan includes one rule; it needs a custom domain on Cloudflare). On `pages.dev` alone, Cloudflare's own limits still apply.
-
-Note: the online version can't show the TLS certificate (Cloudflare doesn't expose it); everything else matches the Node server.
+Note: Cloudflare doesn't expose TLS certificates to the app, so the online version leaves out the certificate line. Everything else matches the Node server.
 
 ## Run it on your own computer
 
-Needs Node 18 or newer. No packages to install.
+Node 18 or newer, nothing to install:
 
-    node server.js          # http://localhost:3000
+    node server.js        # http://localhost:3000   (PORT=8080 node server.js to change the port)
 
-Optional blocklist checks: set any of these before starting.
+Blocklist keys work the same way as environment variables.
 
-    GSB_API_KEY=...   # Google Safe Browsing (free key from Google Cloud)
-    VT_API_KEY=...    # VirusTotal (free account)
-    URLHAUS_KEY=...   # abuse.ch URLhaus (free account)
+## Offline single file
 
-Without the server, `public/index.html` still runs every link and header check in the browser; only the live lookups are missing.
+    node tools/build-single.mjs     # writes dist/phishscope.html
 
-## Safety notes
+One file with every link, QR and email check. It opens from disk with no server (live lookups are off).
 
-- The page is never rendered. The server reads at most 200 KB of HTML to spot login and card forms, then stops.
-- Requests to private and local network addresses are refused (checked at connection time), so the server can't be used to probe internal systems.
-- 30 checks per minute per visitor; results are cached for 10 minutes.
-- Free lookups used: ipwho.is (IP location) and rdap.org (domain registration).
+## Tests
+
+    npm test                                   # 26 unit tests: detection, QR and payment codes, both languages, lookups with a mocked network
+    npm i -D playwright qrcode && npx playwright install chromium
+    PORT=3077 node server.js &  npm run e2e    # 12 browser checks: real QR images, both languages, injection attempts, phone layout
 
 ## Files
 
-- `public/analyzer.js` — all detection logic, no network; runs in the browser and Node
-- `public/app.js` — interface
-- `server.js` — Node server for running it yourself: static files plus `/api/enrich`, `/api/ip`, `/api/health`
-- `functions/` — the same API for Cloudflare Pages
-- `phishscope-standalone.html` — single-file copy with offline checks only
+| Path | What it is |
+|---|---|
+| `public/analyzer.js` | All link and email detection and the click prediction. No network. Runs in the browser and in Node. |
+| `public/qr.js` | QR reading (browser BarcodeDetector, else jsQR) and QR-type / payment-code analysis |
+| `public/i18n.js` | Every sentence in English and Bahasa Melayu |
+| `public/app.js`, `index.html`, `styles.css` | Interface |
+| `core/enrich.js` | Live lookups, shared by both servers |
+| `server.js` | Node server for running it yourself |
+| `functions/` | The same API on Cloudflare Pages |
+| `public/_headers` | Security headers on Cloudflare |
+| `SECURITY.md` | Threat model, protections and the post-quantum position |
+
+## Adding a check
+
+1. Add the detection in `public/analyzer.js` (or `qr.js`) with an id, a weight and the values its sentence needs: `add('my-check', 20, { reg })`.
+2. Add the sentence under `f` in **both** `en` and `ms` in `public/i18n.js`.
+3. Add a case to `tests/`. `npm test` fails if either language is missing a sentence.
+
+Malay wording was written carefully but by a non-native writer; a native speaker's review before a wide launch is worthwhile.

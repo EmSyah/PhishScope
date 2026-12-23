@@ -4,146 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PhishScope</title>
-<meta name="claude:search" content="PhishScope is a phishing link and email header checker. Paste a suspicious link or the raw source of an email to get a risk score on a large instrument-style scale, the real domain behind the link, the sender's IP address, SPF, DKIM and DMARC results, and advice on what to do. It looks like a precision gauge in aluminium grey with an orange pointer, similar to a URL scanner or email header analyzer.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:light dark;
---bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f6f6f7,#1c1d20);--ink:light-dark(#0b0b0c,#ececee);--soft:light-dark(#4f5258,#a3a6ad);
---line:light-dark(#c9cbd0,#33353a);--orange:#ff4f00;--ok:light-dark(#11734b,#4fd39a);--warn:light-dark(#8a5a00,#f2b84b);--bad:light-dark(#c42d00,#ff7a45);
---field:light-dark(#ffffff,#0f1012)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:72px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
-::selection{background:var(--orange);color:#fff}
-a{color:inherit;text-underline-offset:3px}
-button,input,textarea{font:inherit;color:inherit}
-code,.mono{font-family:"Geist Mono",ui-monospace,monospace;font-size:.92em;overflow-wrap:anywhere}
-pre,.scroll{overflow-x:auto}
-:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
-.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,40px)}
-header.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 0}
-.mark{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px;letter-spacing:-.01em}
-.status{font-size:13px;color:var(--soft);display:flex;align-items:center;gap:8px}
-.status i{width:8px;height:8px;border-radius:50%;background:var(--soft);display:inline-block}
-.status.on i{background:var(--ok)}
-
-/* Instrument */
-.instrument{padding-block:clamp(20px,4vw,48px) 28px}
-h1{font-weight:500;font-size:clamp(32px,5vw,52px);line-height:1.05;letter-spacing:-.03em;margin:0 0 6px;max-width:16ch;text-wrap:balance}
-.lede{color:var(--soft);margin:0 0 28px;max-width:60ch}
-.readout{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:14px}
-.num{font-weight:500;font-size:clamp(64px,11vw,128px);line-height:.85;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
-.num small{font-size:.22em;letter-spacing:0;color:var(--soft);margin-left:6px}
-.verdict{text-align:end}
-.verdict b{display:block;font-size:clamp(22px,3vw,30px);font-weight:500;letter-spacing:-.02em;line-height:1.1}
-.verdict span{color:var(--soft);font-size:14px}
-.verdict.danger b,.verdict.suspicious b{color:var(--bad)}.verdict.caution b{color:var(--warn)}.verdict.low b{color:var(--ok)}
-.sample{font-size:13px;color:var(--soft);margin:0 0 8px}
-.scale{position:relative;height:84px;margin:6px 0 0}
-.ticks{position:absolute;inset:0 0 28px;background:
- repeating-linear-gradient(90deg,var(--ink) 0 1px,transparent 1px 10%) left bottom/100% 100% no-repeat,
- repeating-linear-gradient(90deg,var(--soft) 0 1px,transparent 1px 2%) left bottom/100% 45% no-repeat;opacity:.9}
-.ticks::after{content:"";position:absolute;right:0;bottom:0;width:1px;height:100%;background:var(--ink)}
-.zones{position:absolute;left:0;right:0;bottom:22px;height:6px;display:flex}
-.zones span{height:100%}
-.zl{flex:15;background:var(--ok)}.zc{flex:20;background:var(--warn)}.zs{flex:30;background:color-mix(in srgb,var(--bad) 60%,var(--warn))}.zd{flex:35;background:var(--bad)}
-.labels{position:absolute;left:0;right:0;bottom:0;display:flex;font-size:13px;color:var(--soft)}
-.labels span{padding-left:6px}
-.pointer{position:absolute;top:-8px;bottom:18px;left:0;width:0;transition:left .9s cubic-bezier(.16,1,.3,1)}
-.pointer::before{content:"";position:absolute;left:-1.5px;top:0;bottom:0;width:3px;background:var(--orange)}
-.pointer::after{content:"";position:absolute;left:-9px;top:-4px;border:9px solid transparent;border-top:12px solid var(--orange)}
-
-/* Controls */
-.controls{margin-top:30px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(14px,2.5vw,22px)}
-.tabs{display:flex;gap:4px;margin-bottom:14px;flex-wrap:wrap}
-.tab{border:1px solid var(--line);background:transparent;border-radius:999px;padding:0 16px;min-height:40px;cursor:pointer;font-weight:500;font-size:15px}
-.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.row{display:flex;gap:10px;flex-wrap:wrap}
-input[type=text],textarea{flex:1 1 320px;width:100%;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:16px;caret-color:var(--orange)}
-textarea{min-height:170px;resize:vertical;font-family:"Geist Mono",ui-monospace,monospace;font-size:14px;line-height:1.45}
-input:focus,textarea:focus{outline:none;border-color:var(--orange);box-shadow:0 0 0 3px color-mix(in srgb,var(--orange) 25%,transparent)}
-.go{background:var(--orange);color:#fff;border:0;border-radius:10px;padding:0 26px;min-height:48px;font-weight:600;font-size:16px;cursor:pointer;flex:none}
-.go:hover{background:#e64600}.go:disabled{opacity:.6;cursor:progress}
-.ghost{background:transparent;border:1px solid var(--line);border-radius:8px;padding:0 12px;min-height:36px;cursor:pointer;font-size:14px}
-.ghost:hover{border-color:var(--ink)}
-.hint{font-size:13px;color:var(--soft);margin:10px 0 0}
-.hint button{background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:13px;color:var(--ink)}
-.err{color:var(--bad);font-size:14px;margin:10px 0 0}
-[hidden]{display:none!important}
-
-/* Results */
-.results{background:var(--panel);border-top:1px solid var(--line);padding:clamp(28px,5vw,56px) 0}
-.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
-@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
-h2{font-size:24px;font-weight:500;letter-spacing:-.02em;line-height:1.15;margin:0 0 16px}
-h3{font-size:16px;font-weight:600;margin:0 0 2px}
-.finding{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;padding:14px 0;border-top:1px solid var(--line)}
-.finding:last-child{border-bottom:1px solid var(--line)}
-.w{font-variant-numeric:tabular-nums;font-size:13px;color:var(--soft)}
-.w .bar{height:6px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}
-.w .bar i{display:block;height:100%;background:var(--orange)}
-.finding p{margin:0;color:var(--soft);font-size:15px}
-.empty{color:var(--soft);padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-dl.facts{display:grid;grid-template-columns:minmax(110px,max-content) minmax(0,1fr);gap:0;margin:0}
-dl.facts dt,dl.facts dd{padding:10px 0;border-top:1px solid var(--line);margin:0}
-dl.facts dt{color:var(--soft);font-size:14px;padding-right:16px}
-dl.facts dd{overflow-wrap:anywhere}
-.big{font-size:clamp(26px,4vw,36px);font-weight:500;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
-.note{font-size:14px;color:var(--soft);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:14px 0 0}
-.chips{display:flex;gap:8px;flex-wrap:wrap}
-.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:500}
-.chip.pass{color:var(--ok);border-color:currentColor}.chip.fail{color:var(--bad);border-color:currentColor}.chip.none{color:var(--soft)}
-.hops{list-style:none;margin:0;padding:0;counter-reset:h}
-.hops li{position:relative;padding:0 0 16px 28px}
-.hops li::before{content:"";position:absolute;left:5px;top:7px;width:9px;height:9px;border-radius:50%;background:var(--panel);border:2px solid var(--ink)}
-.hops li::after{content:"";position:absolute;left:10px;top:20px;bottom:0;width:1px;background:var(--line)}
-.hops li:last-child::after{display:none}
-.hops li.origin::before{background:var(--orange);border-color:var(--orange)}
-.hops small{display:block;color:var(--soft);font-size:13px}
-.copyrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-section.block{margin-top:40px}
-section.block:first-child{margin-top:0}
-
-/* Advice band */
-.advice{background:var(--ink);color:var(--bg);padding:clamp(32px,5vw,64px) 0}
-.advice h2{color:var(--bg)}
-.tips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:0 clamp(20px,3vw,40px)}
-.tip{padding:16px 0;border-top:1px solid color-mix(in srgb,var(--bg) 25%,transparent)}
-.tip h3{color:var(--bg);display:flex;gap:10px;align-items:baseline}
-.tip h3::before{content:"";flex:none;width:10px;height:10px;background:var(--orange);border-radius:2px;transform:translateY(-1px)}
-.tip p{margin:4px 0 0 20px;color:color-mix(in srgb,var(--bg) 72%,var(--ink));font-size:15px}
-details.clicked{margin-top:36px;border:1px solid color-mix(in srgb,var(--bg) 30%,transparent);border-radius:12px;padding:0 18px}
-details.clicked summary{cursor:pointer;padding:16px 0;font-weight:600;font-size:18px;list-style:none;display:flex;justify-content:space-between;gap:12px;min-height:44px}
-details.clicked summary::after{content:"+";font-weight:400;color:var(--orange);font-size:24px;line-height:1}
-details.clicked[open] summary::after{content:"–"}
-details.clicked ol{margin:0 0 18px;padding-left:22px}
-details.clicked li{margin:0 0 10px}
-details.clicked li p{margin:2px 0 0;color:color-mix(in srgb,var(--bg) 72%,var(--ink));font-size:15px}
-
-/* Links list & history */
-table{border-collapse:collapse;width:100%;font-size:15px}
-th{text-align:start;font-weight:500;color:var(--soft);font-size:13px;padding:8px 10px 8px 0;border-bottom:1px solid var(--line)}
-td{padding:10px 10px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
-td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
-.lvl{font-size:13px;font-weight:600}.lvl.danger,.lvl.suspicious{color:var(--bad)}.lvl.caution{color:var(--warn)}.lvl.low{color:var(--ok)}
-.history{padding-block:clamp(28px,4vw,48px) 20px}
-.hist{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
-.hist button{flex:none;max-width:280px;text-align:start;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 12px;cursor:pointer;min-height:44px}
-.hist button span{display:block;font-size:12px;color:var(--soft)}
-.hist button b{font-weight:500;font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-footer{color:var(--soft);font-size:13px;padding:24px 0 40px}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;box-shadow:0 8px 24px rgb(0 0 0/.25);opacity:0;transition:opacity .2s;pointer-events:none}
-.toast.show{opacity:1}
-.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--orange);border-radius:50%;animation:s 1s linear infinite;vertical-align:-2px;margin-right:6px}
-@keyframes s{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.pointer{transition:none}.spin{animation:none}}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:5.5em;margin-inline-start:-6em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}
-.labels span:nth-child(2){visibility:hidden}.finding{grid-template-columns:52px minmax(0,1fr)}}
-</style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<meta name="claude:search" content="PhishScope checks suspicious links, QR codes and emails for phishing and scams without opening them, in English and Bahasa Melayu. You paste a link, upload a QR image or paste an email source and get a risk score on a large instrument-style scale, what would happen if you clicked, where the server and hosting company are, and what to do next. It looks like a precision gauge in aluminium grey with an orange pointer, like a URL scanner, QR code checker or email header analyzer.">
+<meta name="description" content="Check links, QR codes and emails for scams before you click. Free, in English and Bahasa Melayu.">
+<meta name="color-scheme" content="light dark">
+<link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Ccircle cx='11' cy='11' r='8' fill='none' stroke='%23111' stroke-width='2.4'/%3E%3Cpath d='M17 17l6 6' stroke='%23111' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M7 11h8' stroke='%23ff4f00' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
 <div class="wrap">
@@ -152,99 +18,167 @@ footer{color:var(--soft);font-size:13px;padding:24px 0 40px}
       <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="11" cy="11" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M17 17l6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7 11h8" stroke="#ff4f00" stroke-width="2.4" stroke-linecap="round"/></svg>
       PhishScope
     </div>
-    <div class="status" id="status"><i></i><span>Checking for live lookups…</span></div>
+    <div class="meta">
+      <div class="pq" id="pq" hidden><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="6" width="9" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 6V4.5a2.5 2.5 0 0 1 5 0V6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span></span></div>
+      <div class="status" id="status"><i></i><span data-t="statusChecking">Checking for live lookups…</span></div>
+      <button type="button" class="langbtn" id="langBtn" lang="ms"><span aria-hidden="true" id="langShort">BM</span><span class="sr" id="langLong">Bahasa Melayu</span></button>
+    </div>
   </header>
 </div>
 
 <main>
   <div class="wrap instrument">
-    <h1>Check a link before you click it.</h1>
-    <p class="lede">Paste a suspicious link or the raw source of an email. PhishScope reads it without opening it and tells you who is really behind it.</p>
+    <h1 data-t="title">Check a link before you click it.</h1>
+    <p class="lede" data-t="lede"></p>
 
-    <p class="sample" id="sampleNote">Sample result shown. Paste your own below.</p>
+    <p class="sample" id="sampleNote" data-t="sample" hidden></p>
     <div class="readout">
-      <div class="num" id="num" aria-live="polite">0<small>/ 100 risk</small></div>
-      <div class="verdict" id="verdict"><b>Waiting</b><span>Nothing scanned yet</span></div>
+      <div class="num" id="num" aria-live="polite">0<small data-t="risk">/ 100 risk</small></div>
+      <div class="verdict" id="verdict"><b data-t="waiting">Waiting</b><span data-t="nothing">Nothing scanned yet</span></div>
     </div>
     <div class="scale" aria-hidden="true">
       <div class="ticks"></div>
       <div class="zones"><span class="zl"></span><span class="zc"></span><span class="zs"></span><span class="zd"></span></div>
-      <div class="labels"><span style="width:15%">Low</span><span style="width:20%">Caution</span><span style="width:30%">Suspicious</span><span style="width:35%">Dangerous</span></div>
+      <div class="labels"><span data-t="zLow">Low</span><span data-t="zCaution">Caution</span><span data-t="zSuspicious">Suspicious</span><span data-t="zDanger">Dangerous</span></div>
       <div class="pointer" id="pointer"></div>
     </div>
 
     <form class="controls" id="form" novalidate>
       <div class="tabs" role="tablist">
-        <button type="button" class="tab" role="tab" id="tab-link" aria-selected="true" data-mode="link">Link</button>
-        <button type="button" class="tab" role="tab" id="tab-mail" aria-selected="false" data-mode="mail">Email source</button>
+        <button type="button" class="tab" role="tab" id="tab-link" aria-controls="pane-link" aria-selected="true" data-mode="link" data-t="tabLink">Link</button>
+        <button type="button" class="tab" role="tab" id="tab-qr" aria-controls="pane-qr" aria-selected="false" data-mode="qr" data-t="tabQr">QR code</button>
+        <button type="button" class="tab" role="tab" id="tab-mail" aria-controls="pane-mail" aria-selected="false" data-mode="mail" data-t="tabMail">Email source</button>
       </div>
-      <div id="pane-link" class="row">
-        <input type="text" id="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://… or a defanged link like hxxp://example[.]com" aria-label="Suspicious link">
-        <button class="go" id="goLink" type="submit">Scan link</button>
+      <div id="pane-link" role="tabpanel" aria-labelledby="tab-link" class="row">
+        <input type="text" id="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="4096" data-t-ph="urlPh" data-t-aria="urlLabel">
+        <button class="go" id="goLink" type="submit" data-t="scanLink">Scan link</button>
       </div>
-      <div id="pane-mail" hidden>
-        <textarea id="headers" spellcheck="false" aria-label="Email headers or full source" placeholder="Paste the full email source here. Gmail: ⋮ › Show original. Outlook: … › View › View message source. Apple Mail: View › Message › Raw Source."></textarea>
-        <div class="row" style="margin-top:10px;justify-content:flex-end"><button class="go" id="goMail" type="submit">Trace sender</button></div>
+      <div id="pane-qr" role="tabpanel" aria-labelledby="tab-qr" hidden>
+        <div class="drop" id="drop">
+          <img class="qrthumb" id="qrThumb" alt="" hidden>
+          <svg class="qrthumb" id="qrIcon" viewBox="0 0 96 96" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="5"><rect x="14" y="14" width="24" height="24" rx="3"/><rect x="58" y="14" width="24" height="24" rx="3"/><rect x="14" y="58" width="24" height="24" rx="3"/></g><g fill="currentColor"><rect x="23" y="23" width="6" height="6"/><rect x="67" y="23" width="6" height="6"/><rect x="23" y="67" width="6" height="6"/><rect x="58" y="58" width="8" height="8"/><rect x="74" y="58" width="8" height="8"/><rect x="66" y="66" width="8" height="8"/><rect x="58" y="74" width="8" height="8"/><rect x="74" y="74" width="8" height="8"/></g><path d="M8 48h80" stroke="#ff4f00" stroke-width="3"/></svg>
+          <div>
+            <b data-t="qrDrop">Drop a photo or screenshot of the QR code here</b>
+            <div class="row">
+              <input type="file" id="qrFile" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/*">
+              <label class="go" for="qrFile" data-t="qrChoose">Choose image</label>
+            </div>
+            <p data-t="qrPaste">You can also paste a screenshot (Ctrl+V).</p>
+            <p data-t="qrPrivacy">The image is read on this device and is never uploaded.</p>
+          </div>
+        </div>
       </div>
-      <p class="hint" id="hint">Try a sample: <button type="button" data-sample="link">phishing link</button> · <button type="button" data-sample="mail">spoofed email</button> · <button type="button" data-sample="safe">safe link</button></p>
+      <div id="pane-mail" role="tabpanel" aria-labelledby="tab-mail" hidden>
+        <textarea id="headers" spellcheck="false" maxlength="500000" data-t-ph="mailPh" data-t-aria="mailLabel"></textarea>
+        <div class="row" style="margin-top:10px;justify-content:flex-end"><button class="go" id="goMail" type="submit" data-t="traceSender">Trace sender</button></div>
+      </div>
+      <p class="hint"><span data-t="tryLabel">Try a sample:</span> <button type="button" data-sample="link" data-t="sLink">phishing link</button> · <button type="button" data-sample="qr" data-t="sQr">fake payment QR</button> · <button type="button" data-sample="mail" data-t="sMail">spoofed email</button> · <button type="button" data-sample="safe" data-t="sSafe">safe link</button></p>
       <p class="err" id="err" role="alert" hidden></p>
     </form>
   </div>
 
   <div class="results" id="results">
     <div class="wrap">
+      <div class="banner" id="qrBanner" hidden></div>
+
       <div id="linkView" class="grid">
-        <section>
-          <h2 id="whyTitle">Why it scored this way</h2>
-          <div id="findings"></div>
-        </section>
-        <section>
-          <h2>Where it comes from</h2>
-          <dl class="facts" id="source"></dl>
-          <div id="live"></div>
-        </section>
+        <div>
+          <section class="block">
+            <h2 data-t="clickTitle">If you click it</h2>
+            <ol class="steps" id="outcome"></ol>
+          </section>
+          <section class="block">
+            <h2 id="whyTitle" data-t="why">Why it scored this way</h2>
+            <div id="findings"></div>
+          </section>
+        </div>
+        <div>
+          <section class="block">
+            <h2 data-t="origin">Where it comes from</h2>
+            <dl class="facts" id="source"></dl>
+            <div id="live"></div>
+          </section>
+        </div>
       </div>
+
+      <div id="qrView" class="grid" hidden>
+        <div>
+          <section class="block">
+            <h2 data-t="qrResult">What this QR code does</h2>
+            <dl class="facts" id="qrFacts"></dl>
+            <p class="note warn" id="payNote" hidden data-t="payCompare"></p>
+          </section>
+          <section class="block">
+            <h2 data-t="warnings">Warning signs</h2>
+            <div id="qrFindings"></div>
+          </section>
+        </div>
+        <div>
+          <section class="block">
+            <h2 data-t="qrContent">What the code contains</h2>
+            <pre class="raw" id="qrRaw"></pre>
+          </section>
+        </div>
+      </div>
+
       <div id="mailView" class="grid" hidden>
-        <section>
-          <h2>Who really sent it</h2>
-          <div id="sender"></div>
-          <section class="block"><h2>Warning signs</h2><div id="mailFindings"></div></section>
-        </section>
-        <section>
-          <h2>The path it took</h2>
-          <p class="hint" style="margin:-8px 0 16px">Read from the sender (top) to your inbox (bottom).</p>
-          <ol class="hops" id="hops"></ol>
-          <section class="block" id="mailLinksBlock" hidden><h2>Links inside</h2><div class="scroll"><table class="stack" id="mailLinks"></table></div></section>
-        </section>
+        <div>
+          <section class="block">
+            <h2 data-t="sender">Who really sent it</h2>
+            <div id="sender"></div>
+          </section>
+          <section class="block">
+            <h2 data-t="warnings">Warning signs</h2>
+            <div id="mailFindings"></div>
+          </section>
+        </div>
+        <div>
+          <section class="block">
+            <h2 data-t="path">The path it took</h2>
+            <p class="hint" style="margin:-8px 0 16px" data-t="pathHint"></p>
+            <ol class="hops" id="hops"></ol>
+          </section>
+          <section class="block" id="mailLinksBlock" hidden>
+            <h2 data-t="linksInside">Links inside</h2>
+            <div class="scroll"><table class="stack" id="mailLinks"></table></div>
+          </section>
+        </div>
       </div>
     </div>
   </div>
 
   <div class="advice">
     <div class="wrap">
-      <h2>What to do now</h2>
+      <h2 data-t="whatToDo">What to do now</h2>
       <div class="tips" id="tips"></div>
       <details class="clicked" id="clicked">
-        <summary>Already clicked or typed something in?</summary>
+        <summary data-t="clicked">Already clicked, paid or typed something in?</summary>
         <ol id="clickedSteps"></ol>
       </details>
+      <div class="reports">
+        <div><h3 data-t="reportMy">In Malaysia</h3><dl id="reportMy"></dl></div>
+        <div><h3 data-t="reportAny">Anywhere</h3><dl id="reportAny"></dl></div>
+      </div>
       <div class="copyrow" style="margin-top:24px">
-        <button type="button" class="ghost" id="copyReport" style="color:var(--bg);border-color:color-mix(in srgb,var(--bg) 35%,transparent)">Copy report</button>
-        <span style="font-size:13px;color:color-mix(in srgb,var(--bg) 65%,var(--ink))">Plain text with links made safe, ready to send to IT or a friend.</span>
+        <button type="button" class="ghost" id="copyReport" data-t="copyReport">Copy report</button>
+        <span data-t="copyReportHint"></span>
       </div>
     </div>
   </div>
 
   <div class="wrap history" id="historyBlock" hidden>
-    <div class="copyrow" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">Recent checks</h2><button type="button" class="ghost" id="clearHist">Clear</button></div>
+    <div class="copyrow" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0" data-t="recent">Recent checks</h2><button type="button" class="ghost" id="clearHist" data-t="clear">Clear</button></div>
     <div class="hist" id="hist"></div>
   </div>
 </main>
 
-<div class="wrap"><footer>PhishScope never opens the page in your browser. Scores are a guide, not a guarantee: a clean result does not prove a link is safe. Checks stay on this device; live lookups ask public services about the domain and IP only.</footer></div>
-<div class="toast" id="toast" role="status"></div>
+<div class="wrap"><footer data-t="footer"></footer></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="analyzer.js"></script>
+<script src="i18n.js"></script>
+<script src="vendor/jsQR.js"></script>
+<script src="qr.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

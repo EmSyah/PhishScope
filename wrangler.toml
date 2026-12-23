@@ -1,3 +1,4 @@
+# Cloudflare Pages project. Deploy with: npx wrangler pages deploy
 name = "phishscope"
 pages_build_output_dir = "public"
 compatibility_date = "2026-12-01"
