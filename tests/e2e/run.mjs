@@ -130,6 +130,42 @@ const run = async () => {
     assert.equal(await page.evaluate(() => document.activeElement.id), 'tab-link');
   });
 
+  await step('an IP address on its own gets an owner report, not a risk score', async () => {
+    await page.route('**/api/ip', r => r.fulfill({ json: { ip: '161.142.119.151', reverse: '', cdn: '', error: 'Reached limit',
+      net: { netName: 'TTDOTCOM-MY', org: 'TT DOTCOM SDN BHD', address: 'LOT 14, JALAN U1/26, SHAH ALAM', country: 'MY', abuse: 'abuse@time.com.my' } } }));
+    await page.click('#tab-link');
+    await page.fill('#url', '161.142.119[.]151');
+    await page.click('#goLink');
+    await page.waitForFunction(() => /abuse@time\.com\.my/.test(document.querySelector('#ipFacts').textContent));
+    assert.match(await page.locator('#num').innerText(), /No risk score/);
+    assert.equal(await page.locator('#ipView').isVisible(), true);
+    const facts = await page.locator('#ipFacts').innerText();
+    assert.match(facts, /TT DOTCOM SDN BHD/);
+    assert.match(facts, /Malaysia \(from the registry record\)/);
+    assert.doesNotMatch(await page.locator('#hist').innerText(), /null/);
+    await page.fill('#url', '10.0.0.8');
+    await page.click('#goLink');
+    assert.match(await page.locator('#ipFacts').innerText(), /Private network/);
+    await page.unroute('**/api/ip');
+  });
+
+  await step('a site behind Cloudflare is not given Cloudflare\'s location', async () => {
+    const cf = { ip: '104.21.5.9', cdn: 'Cloudflare', country: 'United States', city: 'San Francisco', lat: 37.7, lon: -122.4, asn: 13335, org: 'Cloudflare, Inc.',
+      net: { netName: 'CLOUDFLARENET', org: 'Cloudflare, Inc.', address: '101 Townsend Street, San Francisco', country: 'US', abuse: 'abuse@cloudflare.com' } };
+    await page.route('**/api/enrich', r => r.fulfill({ json: { dns: { a: [cf.ip], ns: [] }, hosting: cf, whois: { ageDays: 2, created: new Date().toISOString() },
+      redirects: { hops: [{ url: 'https://scam.example/', status: 200 }], final: 'https://scam.example/', page: null }, reputation: {}, final: null } }));
+    await page.fill('#url', 'https://scam.example/');
+    await page.click('#goLink');
+    await page.waitForFunction(() => /Hidden behind Cloudflare/.test(document.querySelector('#live').textContent));
+    const live = await page.locator('#live').innerText();
+    assert.doesNotMatch(live, /San Francisco, United States/);
+    assert.match(live, /abuse@cloudflare\.com/);
+    await page.click('#langBtn');
+    assert.match(await page.locator('#live').innerText(), /Tersembunyi di sebalik Cloudflare/);
+    await page.click('#langBtn');
+    await page.unroute('**/api/enrich');
+  });
+
   assert.deepEqual(problems, []);
   await ctx.close();
 

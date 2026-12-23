@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pageClues, inspectDownload, enrich, validIp } from '../core/enrich.js';
+import { pageClues, inspectDownload, enrich, validIp, cdnOf, ipInfo } from '../core/enrich.js';
 
 test('page clues: login, OTP, IC, external form, Telegram bot, brand in title', () => {
   const html = `<html><head><title>Maybank2u | Log Masuk</title></head><body>
@@ -89,4 +89,31 @@ test('enrich follows redirects, reads the page and never follows into private ne
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test('services that hide the real server are recognised', () => {
+  assert.equal(cdnOf(13335), 'Cloudflare');
+  assert.equal(cdnOf(undefined, 'Amazon.com, Inc.', 'CLOUDFRONT'), 'Amazon CloudFront');
+  assert.equal(cdnOf(4788, 'TT DOTCOM SDN BHD', 'TTDOTCOM-MY'), '');
+  assert.equal(cdnOf(undefined, 'Amazon.com, Inc.'), ''); // ordinary cloud hosting is a real location
+});
+
+test('ipInfo marks a Cloudflare address and keeps the registry country when location fails', async () => {
+  const realFetch = globalThis.fetch;
+  const deps = { resolve: async () => [] };
+  try {
+    globalThis.fetch = async u => String(u).includes('ipwho.is')
+      ? Response.json({ success: true, country: 'United States', city: 'San Francisco', connection: { asn: 13335, org: 'Cloudflare, Inc.' } })
+      : Response.json({ name: 'CLOUDFLARENET', country: 'US', entities: [] });
+    assert.equal((await ipInfo('104.16.1.1', deps)).cdn, 'Cloudflare');
+    globalThis.fetch = async u => String(u).includes('ipwho.is')
+      ? Response.json({ success: false, message: 'Reached limit' })
+      : Response.json({ name: 'TTDOTCOM-MY', country: 'MY', entities: [{ roles: ['registrant'], vcardArray: ['vcard', [['fn', {}, 'text', 'TT DOTCOM SDN BHD']]] }, { roles: ['abuse'], vcardArray: ['vcard', [['email', {}, 'text', 'abuse@time.com.my']]] }] });
+    const t = await ipInfo('161.142.119.151', deps);
+    assert.equal(t.cdn, '');
+    assert.equal(t.net.country, 'MY');
+    assert.equal(t.net.org, 'TT DOTCOM SDN BHD');
+    assert.equal(t.net.abuse, 'abuse@time.com.my');
+    assert.equal(t.error, 'Reached limit');
+  } finally { globalThis.fetch = realFetch; }
 });

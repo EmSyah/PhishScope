@@ -95,6 +95,15 @@ export async function rdapIp(ip) {
 
 /* ---------- Where an IP is ---------- */
 
+// Services that sit in front of a site and hide where it is really hosted: their location is not the site's.
+const CDN_ASNS = { 13335: 'Cloudflare', 209242: 'Cloudflare', 20940: 'Akamai', 16625: 'Akamai', 54113: 'Fastly', 19551: 'Imperva', 57724: 'DDoS-Guard', 30148: 'Sucuri' };
+const CDN_NAMES = /\b(cloudflare|akamai|fastly|cloudfront|incapsula|imperva|ddos-guard|sucuri|stackpath)\b/i;
+export function cdnOf(asn, ...names) {
+  if (CDN_ASNS[asn]) return CDN_ASNS[asn];
+  const m = names.join(' ').match(CDN_NAMES);
+  return m ? (m[1].toLowerCase() === 'cloudfront' ? 'Amazon CloudFront' : m[1][0].toUpperCase() + m[1].slice(1).toLowerCase()) : '';
+}
+
 export async function ipInfo(ip, deps) {
   if (A.isPrivateIP(ip)) return { ip, private: true };
   const ptr = A.isIPv4(ip) ? ip.split('.').reverse().join('.') + '.in-addr.arpa' : null;
@@ -103,11 +112,13 @@ export async function ipInfo(ip, deps) {
     ptr ? deps.resolve(ptr, 'PTR').catch(() => []) : Promise.resolve([]),
     settle(rdapIp(ip)),
   ]);
-  const out = { ip, reverse: rev[0] || '', net: net.error ? null : net };
+  const asn = geo.connection && geo.connection.asn;
+  const out = { ip, reverse: rev[0] || '', net: net.error ? null : net,
+    cdn: cdnOf(asn, geo.connection && geo.connection.org, geo.connection && geo.connection.isp, net.org, net.netName) };
   if (geo.success === false) return { ...out, error: geo.message || 'Location lookup failed' };
   return {
     ...out, country: geo.country || '', countryCode: geo.country_code || '', region: geo.region || '', city: geo.city || '',
-    lat: geo.latitude, lon: geo.longitude, asn: geo.connection && geo.connection.asn, org: geo.connection && geo.connection.org, isp: geo.connection && geo.connection.isp,
+    lat: geo.latitude, lon: geo.longitude, asn, org: geo.connection && geo.connection.org, isp: geo.connection && geo.connection.isp,
   };
 }
 

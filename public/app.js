@@ -50,7 +50,7 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
   let T = I.make('en');
   let mode = 'link', live = null, sources = {}, lastErr = null;
   let lastLink = null, lastLive = null, liveState = 'off', liveError = '';
-  let lastMail = null, mailIpInfo = null, lastQr = null, sampleShown = false;
+  let lastMail = null, mailIpInfo = null, lastQr = null, lastIp = null, sampleShown = false;
 
   /* ---------- Language ---------- */
 
@@ -88,6 +88,7 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
     $('pointer').style.left = Math.max(0, Math.min(100, score)) + '%';
     const v = $('verdict');
     const [title, deflt] = T.verdict(lvl);
+    $('pointer').style.visibility = '';
     v.className = 'verdict ' + lvl;
     v.innerHTML = `<b>${esc(title)}</b><span>${esc(sub || deflt)}</span>`;
   }
@@ -108,13 +109,31 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
   const countryName = cc => { try { return cc && /^[A-Z]{2}$/i.test(cc) ? new Intl.DisplayNames([T.lang], { type: 'region' }).of(cc.toUpperCase()) : cc; } catch (e) { return cc; } };
   const copyBtn = (v, msgKey) => `<button type="button" class="ghost" data-copy="${esc(v)}" data-msg="${esc(msgKey || 'copied')}">${esc(T.ui('copy'))}</button>`;
 
+  // Location, owner and abuse contact of one IP, the same wherever an IP is shown.
+  function ipRows(g, extraAbuse = []) {
+    const n = g.net || {};
+    let rows = '';
+    if (g.private) rows += factT(T.ui('location'), T.ui('privateNet'));
+    else if (g.cdn) rows += fact(T.ui('location'), `${esc(T.ui('behindCdn', { cdn: g.cdn }))}<small>${esc(T.ui('cdnNote', { cdn: g.cdn }))}</small>`);
+    else if (g.country) rows += fact(T.ui('location'), `${esc(place(g))}${g.lat != null ? `<small>${esc(Number(g.lat).toFixed(3))}, ${esc(Number(g.lon).toFixed(3))}</small>` : ''}`);
+    else if (n.country) rows += factT(T.ui('location'), T.ui('locRegistry', { c: countryName(n.country) }));
+    else if (g.error) rows += factT(T.ui('location'), T.ui('unavailable', { e: T.net(g.error) }));
+    if (g.org || g.isp) rows += factT(T.ui('network'), [g.org || g.isp, g.asn ? 'AS' + g.asn : ''].filter(Boolean).join(' · '));
+    if (n.org || n.netName) rows += factT(T.ui('hostCo'), [n.org, n.netName && n.netName !== n.org ? `(${n.netName})` : ''].filter(Boolean).join(' '));
+    if (n.address) rows += factT(T.ui('hostAddr'), n.address + (n.country && !n.address.includes(n.country) ? `, ${n.country}` : ''));
+    const abuse = [n.abuse, ...extraAbuse].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i);
+    if (abuse.length) rows += fact(T.ui('abuse'), abuse.map(a => `<div class="copyrow"><span class="mono">${esc(a)}</span>${copyBtn(a)}</div>`).join(''));
+    return rows;
+  }
+  const placeOrCdn = g => g.cdn ? T.ui('behindCdn', { cdn: g.cdn }) : place(g);
+
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 1800); }
   async function copy(text, msg) { try { await navigator.clipboard.writeText(text); toast(msg); } catch (e) { toast(T.ui('copyBlocked')); } }
 
   function showErr(code) { lastErr = code; const e = $('err'); e.textContent = code ? T.err(code) : ''; e.hidden = !code; }
 
   function showView(v) {
-    $('linkView').hidden = v !== 'link'; $('mailView').hidden = v !== 'mail'; $('qrView').hidden = v !== 'qr';
+    $('linkView').hidden = v !== 'link'; $('mailView').hidden = v !== 'mail'; $('qrView').hidden = v !== 'qr'; $('ipView').hidden = v !== 'ip';
   }
 
   function scrollToResults() { $('results').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth' }); }
@@ -122,10 +141,12 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
   /* ---------- Link ---------- */
 
   function scanLink(input, opts = {}) {
+    const bare = String(input).trim().replace(/\[\.\]|\(\.\)/g, '.').replace(/^\[|\]$/g, '');
+    if (P.isIPv4(bare) || P.isIPv6(bare)) return scanIp(bare, opts);
     const r = P.analyzeUrl(input);
     if (r.error) { showErr(r.error); return false; }
     showErr(null);
-    lastLink = r; lastLive = null; liveError = '';
+    lastLink = r; lastLive = null; lastIp = null; liveError = '';
     if (!opts.keepMail) lastMail = null;
     if (!opts.fromQr) lastQr = null;
     sampleShown = !!opts.sample;
@@ -222,17 +243,10 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
     if (liveState === 'off') { el.innerHTML = /^https?$/.test(lastLink.scheme) ? `<p class="note">${esc(T.ui('liveOff'))}</p>` : ''; return; }
     if (liveState === 'loading') { el.innerHTML = `<p class="note"><span class="spin"></span>${esc(T.ui('liveLoading'))}</p>`; return; }
     if (liveState === 'failed') { el.innerHTML = `<p class="note">${esc(T.ui('liveFailed', { e: T.net(liveError) }))}</p>`; return; }
-    const d = lastLive, h = d.hosting || {}, n = h.net || {}, w = d.whois || {}, rc = d.redirects || {}, tls = rc.tls, rep = d.reputation || {};
+    const d = lastLive, h = d.hosting || {}, w = d.whois || {}, rc = d.redirects || {}, tls = rc.tls, rep = d.reputation || {};
     let html = '<dl class="facts" style="margin-top:0">';
     if (h.ip) html += fact(T.ui('server'), `<span class="mono">${esc(h.ip)}</span>${h.reverse ? `<small class="mono">${esc(h.reverse)}</small>` : ''}`);
-    if (h.private) html += factT(T.ui('location'), 'Private network');
-    if (h.country) html += fact(T.ui('location'), `${esc(place(h))}${h.lat != null ? `<small>${esc(Number(h.lat).toFixed(3))}, ${esc(Number(h.lon).toFixed(3))}</small>` : ''}`);
-    if (h.error) html += factT(T.ui('location'), T.ui('unavailable', { e: T.net(h.error) }));
-    if (h.org || h.isp) html += factT(T.ui('network'), [h.org || h.isp, h.asn ? 'AS' + h.asn : ''].filter(Boolean).join(' · '));
-    if (n.org || n.netName) html += factT(T.ui('hostCo'), [n.org, n.netName && n.netName !== n.org ? `(${n.netName})` : ''].filter(Boolean).join(' '));
-    if (n.address) html += factT(T.ui('hostAddr'), n.address + (n.country && !n.address.includes(n.country) ? `, ${n.country}` : ''));
-    const abuse = [n.abuse, w.registrarAbuse].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i);
-    if (abuse.length) html += fact(T.ui('abuse'), abuse.map(a => `<div class="copyrow"><span class="mono">${esc(a)}</span>${copyBtn(a)}</div>`).join(''));
+    html += ipRows(h, [w.registrarAbuse]);
     if (w.created) html += factT(T.ui('registered'), `${fmtDate(w.created)} (${w.ageDays < 365 ? T.ui('daysAgo', { n: w.ageDays }) : T.ui('yearsAgo', { n: Math.floor(w.ageDays / 365) })})`);
     if (w.registrar) html += factT(T.ui('registrar'), w.registrar);
     if (w.registrant) html += factT(T.ui('registrant'), w.registrant.redacted ? T.ui('redacted') + (w.registrant.country ? ` · ${w.registrant.country}` : '') : [w.registrant.org, w.registrant.country].filter(Boolean).join(' · '));
@@ -240,12 +254,12 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
     if (d.dns && d.dns.ns && d.dns.ns.length) html += factT(T.ui('nameservers'), d.dns.ns.slice(0, 3).join(', '));
     if (d.final && d.final.hosting && !d.final.hosting.error) {
       const fh = d.final.hosting;
-      html += fact(T.ui('finalPlace'), `<b>${esc(d.final.registered)}</b><small>${esc([place(fh), fh.net && fh.net.org || fh.org].filter(Boolean).join(' · '))}</small>`);
+      html += fact(T.ui('finalPlace'), `<b>${esc(d.final.registered)}</b><small>${esc([placeOrCdn(fh), fh.net && fh.net.org || fh.org].filter(Boolean).join(' · '))}</small>`);
     }
     if (tls) html += factT(T.ui('certificate'), `${tls.issuer || '—'}, ${T.ui('validTo', { d: fmtDate(tls.validTo) })}${tls.authorized === false ? ` (${T.ui('notTrusted')})` : ''}`);
     if (rc.page && rc.page.title) html += factT(T.ui('pageTitle'), rc.page.title);
     html += '</dl>';
-    if (h.country || n.org) html += `<p class="note">${esc(T.ui('originNote'))}</p>`;
+    if ((h.country || (h.net && h.net.org)) && !h.cdn) html += `<p class="note">${esc(T.ui('originNote'))}</p>`;
     if (rc.hops && rc.hops.length) {
       html += `<section class="block"><h2>${esc(T.ui('redirects'))}</h2><ol class="hops">${rc.hops.map((x, i) => `<li class="${i === rc.hops.length - 1 ? 'origin' : ''}">
         <code>${esc(P.defang(x.url))}</code><small>${x.error ? esc(T.net(x.error)) : esc([x.status, x.ip, x.note].filter(Boolean).join(' · '))}</small></li>`).join('')}</ol></section>`;
@@ -265,13 +279,13 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
     const m = P.analyzeHeaders(raw);
     if (m.error) { showErr(m.error); return; }
     showErr(null);
-    lastMail = m; lastLink = null; lastLive = null; lastQr = null; mailIpInfo = null; sampleShown = !!opts.sample;
+    lastMail = m; lastLink = null; lastLive = null; lastQr = null; lastIp = null; mailIpInfo = null; sampleShown = !!opts.sample;
     const bodyText = String(raw).replace(/\r\n/g, '\n').split(/\n\s*\n/).slice(1).join('\n');
     m.links = P.extractLinks(bodyText).map(l => ({ l, r: P.analyzeUrl(l) })).filter(x => !x.r.error);
     showView('mail');
     if (!opts.sample) remember({ kind: 'mail', input: raw, label: m.fromAddr || m.subject || 'Email', score: mailScore(), level: P.level(mailScore()) });
     renderAll();
-    if (live && m.senderIp) lookupIp(m);
+    if (live && m.senderIp) getIpInfo(m.senderIp).then(d => { if (lastMail === m) { mailIpInfo = d; renderAll(); } });
     if (opts.scroll) scrollToResults();
   }
 
@@ -280,14 +294,13 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
     return Math.max(lastMail.score, Math.round(worst * 0.9));
   }
 
-  async function lookupIp(m) {
+  async function getIpInfo(ip) {
     try {
-      const res = await fetch('api/ip', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ip: m.senderIp }) });
+      const res = await fetch('api/ip', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ip }) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || res.status);
-      if (lastMail === m) mailIpInfo = d;
-    } catch (e) { if (lastMail === m) mailIpInfo = { error: String(e.message || e) }; }
-    if (lastMail === m) renderAll();
+      return d;
+    } catch (e) { return { error: String(e.message || e) }; }
   }
 
   function chip(name, v) {
@@ -303,15 +316,7 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
     if (m.senderIp) {
       rows += factT(T.ui('foundIn'), T.ui('src.' + m.senderSource));
       if (m.senderHelo) rows += fact(T.ui('calledItself'), `<code>${esc(m.senderHelo)}</code>`);
-      if (g && !g.error && g.country) {
-        rows += fact(T.ui('location'), esc(place(g)));
-        rows += factT(T.ui('network'), [g.org || g.isp, g.asn ? 'AS' + g.asn : ''].filter(Boolean).join(' · '));
-        if (g.net && g.net.org) rows += factT(T.ui('hostCo'), g.net.org);
-        if (g.net && g.net.address) rows += factT(T.ui('hostAddr'), g.net.address);
-        if (g.net && g.net.abuse) rows += fact(T.ui('abuse'), `<div class="copyrow"><span class="mono">${esc(g.net.abuse)}</span>${copyBtn(g.net.abuse)}</div>`);
-        if (g.reverse) rows += fact(T.ui('reverseDns'), `<code>${esc(g.reverse)}</code>`);
-      } else if (g && g.private) rows += factT(T.ui('location'), 'Private network');
-      else if (g && g.error) rows += factT(T.ui('location'), T.ui('unavailable', { e: T.net(g.error) }));
+      if (g) rows += ipRows(g) + (g.reverse ? fact(T.ui('reverseDns'), `<code>${esc(g.reverse)}</code>`) : '');
       else if (!live) rows += factT(T.ui('location'), T.ui('turnOnLive'));
       else rows += fact(T.ui('location'), `<span class="spin"></span>${esc(T.ui('lookingUp'))}`);
     }
@@ -327,6 +332,35 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
     $('mailLinks').innerHTML = `<thead><tr><th>${esc(T.ui('thLink'))}</th><th>${esc(T.ui('thOwner'))}</th><th>${esc(T.ui('thRisk'))}</th><th><span class="sr">${esc(T.ui('scan'))}</span></th></tr></thead><tbody>${m.links.map((x, i) =>
       `<tr><td><code>${esc(x.r.defanged)}</code></td><td>${esc(x.r.registered)}</td><td class="n">${esc(x.r.score)} <span class="lvl ${esc(x.r.level)}">${esc(T.verdict(x.r.level)[0])}</span></td>
       <td><button type="button" class="ghost" data-scan="${i}">${esc(T.ui('scan'))}</button></td></tr>`).join('')}</tbody>`;
+  }
+
+  /* ---------- IP address on its own ---------- */
+
+  // An IP is not a link, so it gets an owner report instead of a risk score.
+  function scanIp(ip, opts = {}) {
+    showErr(null);
+    const cur = lastIp = { ip, info: P.isPrivateIP(ip) ? { private: true } : null };
+    lastLink = null; lastLive = null; lastMail = null; lastQr = null; sampleShown = false;
+    showView('ip');
+    remember({ kind: 'ip', input: ip, label: ip, score: null, level: '' });
+    renderAll();
+    if (live && !cur.info) getIpInfo(ip).then(d => { if (lastIp === cur) { cur.info = d; renderAll(); } });
+    if (opts.scroll) scrollToResults();
+    return true;
+  }
+
+  function renderIp() {
+    const { ip, info } = lastIp;
+    $('num').innerHTML = `<small>${esc(T.ui('ipNoScore'))}</small>`;
+    $('pointer').style.visibility = 'hidden';
+    $('verdict').className = 'verdict';
+    $('verdict').innerHTML = `<b>${esc(T.ui('ipVerdict'))}</b><span>${esc(info && info.net && info.net.org || ip)}</span>`;
+    $('sampleNote').hidden = true;
+    let rows = fact(T.ui('ipAddr'), `<span class="big mono">${esc(ip)}</span>`);
+    if (info) rows += ipRows(info) + (info.reverse ? fact(T.ui('reverseDns'), `<code>${esc(info.reverse)}</code>`) : '');
+    else if (!live) rows += factT(T.ui('location'), T.ui('turnOnLive'));
+    else rows += fact(T.ui('location'), `<span class="spin"></span>${esc(T.ui('lookingUp'))}`);
+    $('ipFacts').innerHTML = rows;
   }
 
   /* ---------- QR ---------- */
@@ -352,7 +386,7 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
 
   function handleQrText(text, opts = {}) {
     const c = Q.classify(text);
-    lastQr = c; lastMail = null; sampleShown = !!opts.sample;
+    lastQr = c; lastMail = null; lastIp = null; sampleShown = !!opts.sample;
     if ((c.kind === 'url' || c.kind === 'text-link') && c.url) {
       if (scanLink(c.url, { fromQr: c, scroll: opts.scroll, sample: opts.sample })) return;
     }
@@ -430,6 +464,7 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
     if (lastLink) renderLink();
     else if (lastMail) renderMail();
     else if (lastQr) renderQr();
+    else if (lastIp) renderIp();
     if (lastErr) showErr(lastErr);
     renderAdvice();
   }
@@ -448,12 +483,17 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
     if (lastLink) {
       const s = linkScore(), h = lastLive && lastLive.hosting, n = h && h.net;
       lines.push(`${T.ui('tabLink')}: ${lastLink.defanged}`, `${T.ui('owner')}: ${lastLink.registered}`, `${T.ui('thRisk')}: ${s}/100 (${T.verdict(P.level(s))[0]})`);
-      if (h && h.ip) lines.push(`${T.ui('server')}: ${h.ip}${h.country ? ' — ' + place(h) : ''}${h.org ? ' — ' + h.org : ''}`);
+      if (h && h.ip) lines.push(`${T.ui('server')}: ${h.ip}${h.country || h.cdn ? ' — ' + placeOrCdn(h) : ''}${h.org ? ' — ' + h.org : ''}`);
       if (n && n.org) lines.push(`${T.ui('hostCo')}: ${n.org}${n.address ? ', ' + n.address : ''}`);
       if (n && n.abuse) lines.push(`${T.ui('abuse')}: ${n.abuse}`);
       if (lastLive && lastLive.whois && lastLive.whois.created) lines.push(`${T.ui('registered')}: ${fmtDate(lastLive.whois.created)}`);
       lines.push('', T.ui('rOutcome') + ':', ...P.predictOutcome({ ...lastLink, score: s }, lastLive).map(o => { const [t, d] = T.outcome(o); return `- ${t}. ${d}`; }));
       lines.push('', T.ui('rWarnings') + ':', ...fl(linkFindings()));
+    }
+    if (lastIp) {
+      const g = lastIp.info || {}, n = g.net || {};
+      lines.push(`IP: ${lastIp.ip}`, ...[[T.ui('location'), g.private ? T.ui('privateNet') : placeOrCdn(g) || countryName(n.country)], [T.ui('hostCo'), n.org], [T.ui('hostAddr'), n.address], [T.ui('abuse'), n.abuse]]
+        .filter(x => x[1]).map(([k, v]) => `${k}: ${v}`));
     }
     if (lastMail) {
       const m = lastMail;
@@ -481,8 +521,8 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
   function renderHist() {
     const list = loadHist();
     $('historyBlock').hidden = !list.length;
-    const kind = k => T.ui(k === 'mail' ? 'kMail' : k === 'qr' ? 'kQr' : 'kLink');
-    $('hist').innerHTML = list.map((x, i) => `<button type="button" data-hist="${i}"><span>${esc(kind(x.kind))} · ${esc(x.score)}/100 · ${esc(new Date(x.t).toLocaleDateString(T.lang === 'ms' ? 'ms-MY' : 'en-GB'))}</span><b>${esc(x.label)}</b></button>`).join('');
+    const kind = k => T.ui(k === 'mail' ? 'kMail' : k === 'qr' ? 'kQr' : k === 'ip' ? 'kIp' : 'kLink');
+    $('hist').innerHTML = list.map((x, i) => `<button type="button" data-hist="${i}"><span>${esc(kind(x.kind))}${x.score == null ? '' : ` · ${esc(x.score)}/100`} · ${esc(new Date(x.t).toLocaleDateString(T.lang === 'ms' ? 'ms-MY' : 'en-GB'))}</span><b>${esc(x.label)}</b></button>`).join('');
   }
 
   /* ---------- Live lookups and connection status ---------- */
@@ -588,7 +628,7 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
   // Keep what was typed across page reloads where the host supports it.
   const hot = window.claude && window.claude.hot;
   if (hot && hot.snapshot) hot.snapshot(() => ({ mode, url: $('url').value, headers: $('headers').value, lang: T.lang }));
-  addEventListener('claude:export', e => e.detail.setRows('#hist', loadHist().map(x => ({ Type: x.kind, Item: x.label, Risk: x.score + '/100', Checked: new Date(x.t).toLocaleString() }))));
+  addEventListener('claude:export', e => e.detail.setRows('#hist', loadHist().map(x => ({ Type: x.kind, Item: x.label, Risk: x.score == null ? '' : x.score + '/100', Checked: new Date(x.t).toLocaleString() }))));
 
   async function start(saved) {
     setLang(saved && saved.lang || pickLang(), false);
