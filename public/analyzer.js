@@ -73,6 +73,7 @@
   // Letter pairs that almost never appear in real words or brand names.
   const RARE_PAIRS = /q[^u]|q$|[xz][jqvx]|[jqvx][xz]|j[bcdfgkpqtvwxz]|[bcdfgkmpvwz]j|v[bfkmpqw]|[fpgkw][qv]|[bdgkp]x|x[bdgkr]|zq|wq|gp|pk[^a-z]?|kq|qg|rq|fz|hx|cx|dx/g;
   function looksRandom(label) {
+    if (/^xn--/.test(label)) return false; // encoded international names look random but are not
     const l = label.replace(/-/g, '');
     if (!/^[a-z]{5,14}$/.test(l)) return false;
     const vowels = (l.match(/[aeiouy]/g) || []).length / l.length;
@@ -105,7 +106,7 @@
   }
 
   // Cyrillic and Greek letters that look like Latin ones.
-  const HOMO = { 'а': 'a', 'е': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'у': 'y', 'х': 'x', 'і': 'i', 'ј': 'j', 'ѕ': 's', 'һ': 'h', 'ԁ': 'd', 'ɡ': 'g', 'ο': 'o', 'α': 'a', 'ν': 'v', 'τ': 't', 'ı': 'i', 'ł': 'l' };
+  const HOMO = { 'а': 'a', 'е': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'у': 'y', 'х': 'x', 'і': 'i', 'ј': 'j', 'ѕ': 's', 'һ': 'h', 'ԁ': 'd', 'ɡ': 'g', 'ο': 'o', 'α': 'a', 'ν': 'v', 'τ': 't', 'ı': 'i', 'ł': 'l', 'ӏ': 'l' };
   function deconfuse(s) {
     let out = [...s].map(c => HOMO[c] || c).join('');
     for (const k of Object.keys(CONFUSABLE).sort((a, b) => b.length - a.length)) out = out.split(k).join(CONFUSABLE[k]);
@@ -223,8 +224,11 @@
     if (isIPv4(host) && typedHost !== host) add('ip-obf', 35, {});
     if (scheme === 'http') add('no-tls', 10, {});
     if (u.username || u.password || /@/.test(input.split('?')[0].replace(/^[a-z]+:\/\//i, '').split('/')[0])) add('userinfo', 35, { host });
-    if (/xn--/i.test(host)) add('puny', 30, { shown });
-    if (/[^\x00-\x7f]/.test(input.split('/')[2] || '')) add('unicode', 25, {});
+    // International letters are normal (bücher.de, пример.рф); the trick is a name that mixes look-alike alphabets,
+    // or one written wholly in letters that look Latin (Cyrillic "аррӏе").
+    const fakeLatin = l => ['Latin', 'Cyrillic', 'Greek', 'Armenian'].filter(sc => new RegExp(`\\p{Script=${sc}}`, 'u').test(l)).length > 1 ||
+      (/[^\x00-\x7f]/.test(l) && [...l].every(c => HOMO[c] || /[a-z0-9-]/.test(c)));
+    if (shown.split('.').some(fakeLatin)) add('puny', 35, { shown });
     if (RISKY_TLDS.includes(tld)) add('tld', 12, { tld });
     const shortener = SHORTENERS.includes(reg) || SHORTENERS.includes(host);
     if (shortener) add('short', 15, { host });

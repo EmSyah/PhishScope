@@ -53,6 +53,14 @@ test('IP addresses disguised as one number or in hex are flagged, plain ones are
     assert.ok(!A.analyzeUrl(u).findings.some(f => f.id === 'ip-obf'), u);
 });
 
+test('international names are not flagged; mixing alphabets in one name is', () => {
+  for (const u of ['https://bücher.de/', 'https://münchen.de/', 'https://пример.рф/', 'https://例子.中国/', 'https://xn--bcher-kva.de/'])
+    assert.ok(A.analyzeUrl(u).score < 15, `${u} scored ${A.analyzeUrl(u).score}`);
+  for (const u of ['https://аpple.com/', 'https://xn--pple-43d.com/', 'https://pаypal-login.com/'])
+    assert.ok(A.analyzeUrl(u).findings.some(f => f.id === 'puny') && A.analyzeUrl(u).score >= 35, u);
+  assert.ok(A.analyzeUrl('https://xn--80ak6aa92e.com/').score >= 65, 'all-Cyrillic "apple" is still Dangerous');
+});
+
 test('defanged links are read and real domains found', () => {
   const r = A.analyzeUrl('hxxps://login.example[.]co[.]uk/path');
   assert.equal(r.host, 'login.example.co.uk');
