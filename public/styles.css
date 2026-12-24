@@ -349,3 +349,7 @@ details.clicked .call{margin:0 0 18px}
  .pastebtn{padding:0 12px}
 }
 @media(prefers-reduced-motion:reduce){.board,.verdict{transition:none;animation:none}details.tech>summary::after{transition:none}}
+
+footer p{margin:0 0 10px}
+.by{font-size:1rem;color:var(--soft)}
+.by a{color:var(--ink);font-weight:700;text-decoration-thickness:2px}
