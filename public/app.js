@@ -80,6 +80,7 @@ Jejak bayaran balik anda di https://pautan-pendek.example/3pPx9Qa`,
     $('langBtn').title = T.ui('lang');
     renderStatic();
     renderStatus();
+    renderLegend();
     renderAll();
   }
 
@@ -90,8 +91,29 @@ Jejak bayaran balik anda di https://pautan-pendek.example/3pPx9Qa`,
   // The band icons live once in the legend markup; everything else reuses them.
   const icon = (lvl, cls = '') => { const i = document.querySelector(`.b-${lvl} .ic`); return i ? i.outerHTML.replace('class="ic"', `class="ic ${cls}"`) : ''; };
 
+  // The number counts up to the score so the result reads as a moment, not a flash.
+  let shownScore = 0;
+  function countTo(score) {
+    const el = $('num'), suffix = `<small>${esc(T.ui('risk'))}</small>`, from = shownScore;
+    shownScore = score; cancelAnimationFrame(countTo.raf);
+    if (reduceMotion() || from === score) { el.innerHTML = `${esc(score)}${suffix}`; return; }
+    const t0 = performance.now();
+    const step = now => {
+      const k = Math.min(1, (now - t0) / 600), e = 1 - Math.pow(2, -10 * k);
+      el.innerHTML = `${Math.round(from + (score - from) * (k < 1 ? e : 1))}${suffix}`;
+      if (k < 1) countTo.raf = requestAnimationFrame(step);
+    };
+    countTo.raf = requestAnimationFrame(step);
+  }
+
+  // What was checked and when, inside the board, so a screenshot cannot be passed off for another link.
+  function stampText() {
+    const what = lastLink ? lastLink.registered || lastLink.host : lastMail ? lastMail.fromAddr || lastMail.subject : lastQr ? qrLabel(lastQr) : '';
+    return what && !sampleShown ? T.ui('stamp', { d: what, t: new Date().toLocaleDateString(T.lang === 'ms' ? 'ms-MY' : 'en-GB') }) : '';
+  }
+
   function setMeter(score, lvl, sub) {
-    $('num').innerHTML = `${esc(score)}<small>${esc(T.ui('risk'))}</small>`;
+    countTo(score);
     $('pointer').style.left = Math.max(0, Math.min(100, score)) + '%';
     const v = $('verdict');
     const [title, deflt] = T.verdict(lvl);
@@ -99,9 +121,28 @@ Jejak bayaran balik anda di https://pautan-pendek.example/3pPx9Qa`,
     v.className = 'verdict ' + lvl;
     v.innerHTML = `${icon(lvl)}<div><b>${esc(title)}</b><span>${esc(sub || deflt)}</span></div>`;
     curLvl = lvl;
+    $('board').dataset.level = lvl;
+    $('board').classList.toggle('is-sample', sampleShown);
+    $('stamp').textContent = stampText();
+    $('calm').textContent = lvl === 'danger' || lvl === 'suspicious' ? T.ui('calm') : '';
     $('action').textContent = T.ui('act.' + lvl);
+    $('shareBtn').hidden = lvl === 'low';
+    $('announce').textContent = T.ui('announce', { v: title, s: score, a: T.ui('act.' + lvl) });
     renderLegend();
   }
+
+  // While lookups run, a link with no warning yet is shown as "checking", never as green.
+  function setChecking() {
+    const v = $('verdict');
+    v.className = 'verdict';
+    v.innerHTML = `<div><b><span class="spin"></span>${esc(T.ui('checking'))}</b><span>${esc(T.ui('checkingSub'))}</span></div>`;
+    $('board').dataset.level = ''; curLvl = '';
+    $('calm').textContent = ''; $('action').textContent = T.ui('act.wait'); $('shareBtn').hidden = true;
+    renderLegend();
+  }
+
+  // Pull the first link out of a whole pasted message ("Tahniah! Mohon di https://… sekarang").
+  const pick = text => { const t = String(text).trim(), l = /\s/.test(t) && P.extractLinks(t); return l && l.length ? l[0] : t; };
 
   function renderLegend() {
     const show = legendPick || curLvl;
@@ -159,10 +200,11 @@ Jejak bayaran balik anda di https://pautan-pendek.example/3pPx9Qa`,
 
   function showView(v) {
     legendPick = null;
+    $('results').hidden = false; $('didYes').hidden = true; $('didNo').hidden = true;
     $('linkView').hidden = v !== 'link'; $('mailView').hidden = v !== 'mail'; $('qrView').hidden = v !== 'qr'; $('ipView').hidden = v !== 'ip';
   }
 
-  function scrollToResults() { $('board').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth' }); }
+  function scrollToResults() { $('board').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth' }); $('verdict').focus({ preventScroll: true }); }
 
   /* ---------- Link ---------- */
 
@@ -243,6 +285,8 @@ Jejak bayaran balik anda di https://pautan-pendek.example/3pPx9Qa`,
   function renderLink() {
     const r = lastLink, all = linkFindings(), score = linkScore();
     setMeter(score, P.level(score), r.trustedBrand ? r.registered : null);
+    if (liveState === 'loading' && score < 35) setChecking();
+    if (liveState === 'failed' && score < 35) $('action').textContent = T.ui('act.failed');
     $('sampleNote').hidden = !sampleShown;
 
     // If you click it
@@ -304,9 +348,7 @@ Jejak bayaran balik anda di https://pautan-pendek.example/3pPx9Qa`,
     const checks = [['gsb', rep.google, g => g.listed ? T.ui('listed', { x: g.threats.join(', ') }) : T.ui('notListed')],
       ['vt', rep.virustotal, v => v.unknown ? T.ui('neverScanned') : T.ui('vtCount', { m: v.malicious, t: v.total })],
       ['urlhaus', rep.urlhaus, u => u.listed ? T.ui('listed', { x: u.threat }) : T.ui('notListed')]].filter(c => c[1]);
-    html += `<section class="block"><h2>${esc(T.ui('blocklists'))}</h2>` + (checks.length
-      ? `<dl class="facts">${checks.map(([k, v, f]) => factT(T.ui(k), v.error ? T.ui('checkFailed', { e: T.net(v.error) }) : f(v))).join('')}</dl>`
-      : `<p class="note">${esc(T.ui('noKeys'))}</p>`) + '</section>';
+    if (checks.length) html += `<section class="block"><h2>${esc(T.ui('blocklists'))}</h2><dl class="facts">${checks.map(([k, v, f]) => factT(T.ui(k), v.error ? T.ui('checkFailed', { e: T.net(v.error) }) : f(v))).join('')}</dl></section>`;
     el.innerHTML = html;
   }
 
@@ -395,11 +437,14 @@ Jejak bayaran balik anda di https://pautan-pendek.example/3pPx9Qa`,
 
   function renderIp() {
     const { ip, info } = lastIp;
+    cancelAnimationFrame(countTo.raf); shownScore = 0; // a count-up still running from the last link must not overwrite this
     $('num').innerHTML = `<small>${esc(T.ui('ipNoScore'))}</small>`;
     $('pointer').style.visibility = 'hidden';
     $('verdict').className = 'verdict';
     $('verdict').innerHTML = `<div><b>${esc(T.ui('ipVerdict'))}</b><span>${esc(info && info.net && info.net.org || ip)}</span></div>`;
-    curLvl = ''; $('action').textContent = T.ui('act.ip'); renderLegend();
+    curLvl = ''; $('board').dataset.level = ''; $('board').classList.remove('is-sample');
+    $('stamp').textContent = ''; $('calm').textContent = ''; $('shareBtn').hidden = true;
+    $('action').textContent = T.ui('act.ip'); renderLegend();
     const g = info || {};
     $('tiles').innerHTML = tile(T.ui('ipAddr'), ip) + tile(T.ui('tWhere'), info ? whereOf(g) : lookupText(live ? 'loading' : 'off')) +
       tile(T.ui('tNetwork'), (g.net && g.net.org) || g.org || '', g.asn ? 'AS' + g.asn : '');
@@ -491,6 +536,8 @@ Jejak bayaran balik anda di https://pautan-pendek.example/3pPx9Qa`,
     else if (lastMail && lastMail.links && lastMail.links.length) link = lastMail.links.reduce((a, b) => b.r.score > a.r.score ? b : a).r;
     const qr = lastQr && !lastLink ? lastQr : lastQr ? { ...lastQr, score: Math.max(lastQr.score, link ? link.score : 0) } : null;
     const ids = P.advice(link, lastMail, qr);
+    const lv = lastLink ? P.level(linkScore()) : lastMail ? P.level(mailScore()) : lastQr ? lastQr.level : '';
+    $('didClick').hidden = !(lv === 'danger' || lv === 'suspicious');
     $('tips').innerHTML = ids.map(id => { const [t, d] = T.advice(id); return `<li class="tip"><h3>${esc(t)}</h3><p>${esc(d)}</p></li>`; }).join('');
   }
 
@@ -678,6 +725,9 @@ Jejak bayaran balik anda di https://pautan-pendek.example/3pPx9Qa`,
       else { setMode('link'); $('url').value = x.input; scanLink(x.input, { scroll: true }); }
     }
     else if (t.dataset.size) setSize(t.dataset.size, true);
+    else if (t.dataset.did) { $('didYes').hidden = t.dataset.did !== 'yes'; $('didNo').hidden = t.dataset.did !== 'no'; }
+    else if (t.id === 'pasteBtn') pasteAndScan();
+    else if (t.id === 'shareBtn') shareWarning();
     else if (t.dataset.band) { legendPick = t.dataset.band; renderLegend(); }
     else if (t.dataset.pick) { quizAns[+t.dataset.quiz] = t.dataset.pick; renderQuiz(); }
     else if (t.dataset.quizscan) { const u = QUIZ[+t.dataset.quizscan][1]; setMode('link'); $('url').value = u; scanLink(u); $('board').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth' }); }
@@ -694,12 +744,30 @@ Jejak bayaran balik anda di https://pautan-pendek.example/3pPx9Qa`,
     e.preventDefault(); setMode(tabs[n].dataset.mode); tabs[n].focus();
   });
 
+  async function pasteAndScan() {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text.trim()) throw new Error('empty');
+      $('url').value = pick(text);
+      scanLink($('url').value, { scroll: true });
+    } catch (e) { $('url').focus(); toast(T.ui('pasteHelp')); }
+  }
+
+  async function shareWarning() {
+    const s = lastLink ? linkScore() : lastMail ? mailScore() : lastQr ? lastQr.score : 0;
+    const what = T.ui(lastLink && !lastQr ? 'wLink' : lastQr ? 'wQr' : 'wMail');
+    const link = lastLink ? lastLink.defanged : lastMail ? lastMail.fromAddr || '' : lastQr ? qrLabel(lastQr) : '';
+    const text = T.ui('shareText', { what, v: T.verdict(P.level(s))[0].toUpperCase(), s, link });
+    if (navigator.share) { try { await navigator.share({ text }); } catch (e) { /* closed by the user */ } return; }
+    open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+  }
+
   $('form').addEventListener('submit', e => {
     e.preventDefault();
-    if (mode === 'link') { if (!$('url').value.trim()) return showErr('empty'); scanLink($('url').value, { scroll: true }); }
+    if (mode === 'link') { if (!$('url').value.trim()) return showErr('empty'); $('url').value = pick($('url').value); scanLink($('url').value, { scroll: true }); }
     else if (mode === 'mail') { if (!$('headers').value.trim()) return showErr('emptyMail'); scanMail($('headers').value, { scroll: true }); }
   });
-  $('url').addEventListener('paste', () => setTimeout(() => { if ($('url').value.trim()) scanLink($('url').value); }, 0));
+  $('url').addEventListener('paste', () => setTimeout(() => { if ($('url').value.trim()) { $('url').value = pick($('url').value); scanLink($('url').value); } }, 0));
 
   $('qrFile').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) handleImage(f); e.target.value = ''; });
   const drop = $('drop');
@@ -731,7 +799,6 @@ Jejak bayaran balik anda di https://pautan-pendek.example/3pPx9Qa`,
       if (saved.mode === 'mail' && saved.headers) return scanMail(saved.headers);
       if (saved.url) return scanLink(saved.url);
     }
-    scanLink(SAMPLES.link, { sample: true });
   }
   if (hot && hot.ready) hot.ready(d => start(d)); else start(hot && hot.data);
 

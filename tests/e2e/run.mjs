@@ -30,13 +30,24 @@ const run = async () => {
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource.*(cdn-cgi|404)/.test(m.text())) problems.push('console: ' + m.text()); });
   page.on('dialog', d => { problems.push('dialog opened: ' + d.message()); d.dismiss(); });
   await page.goto(BASE);
-  await page.waitForFunction(() => /\d/.test(document.querySelector('#num').textContent));
+  await page.waitForFunction(() => document.querySelector('#legendInfo').textContent.length > 0);
   await step('opens in Bahasa Melayu for a first visit', async () => {
     assert.equal(await page.locator('h1').innerText(), 'Semak pautan sebelum anda klik.');
   });
   await page.goto(BASE + '#en');
-  await page.waitForFunction(() => /\d/.test(document.querySelector('#num').textContent));
+  await page.waitForFunction(() => document.querySelector('#legendInfo').textContent.length > 0);
   const shot = async n => SHOTS && page.screenshot({ path: path.join(SHOTS, n + '.png'), fullPage: true });
+
+  await step('opens with an empty board, and shows an example only when asked', async () => {
+    assert.equal(await page.locator('#results').isVisible(), false);
+    assert.equal(await page.locator('#sampleNote').isVisible(), false);
+    await page.click('[data-sample=link]');
+    await page.waitForFunction(() => /\d/.test(document.querySelector('#num').textContent) && parseInt(document.querySelector('#num').textContent) >= 65);
+    assert.equal(await page.locator('#sampleNote').isVisible(), true);
+    assert.ok(await page.locator('#outcome li').count() >= 1);
+    assert.equal(await page.locator('#stamp').innerText(), '', 'examples carry no "checked" stamp');
+    await shot('01-start-en');
+  });
 
   await step('legend, text size and quiz respond', async () => {
     await page.click('.band[data-band=low]');
@@ -50,10 +61,16 @@ const run = async () => {
     assert.ok(await page.locator('#tiles .tile').count() >= 2);
   });
 
-  await step('loads with a sample and no errors', async () => {
-    assert.equal(await page.locator('#sampleNote').isVisible(), true);
-    assert.ok(await page.locator('#outcome li').count() >= 1);
-    await shot('01-start-en');
+  await step('a whole pasted message is reduced to its link, stamped, and a danger result offers help', async () => {
+    await page.fill('#url', 'Tahniah! Mohon bantuan di https://str-semakan.bantuan-apk.example/mohon sekarang.');
+    await page.click('#goLink');
+    await page.waitForFunction(() => parseInt(document.querySelector('#num').textContent) >= 65);
+    assert.equal(await page.inputValue('#url'), 'https://str-semakan.bantuan-apk.example/mohon');
+    assert.match(await page.locator('#stamp').innerText(), /bantuan-apk\.example/);
+    assert.equal(await page.locator('#shareBtn').isVisible(), true);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'verdict');
+    await page.click('[data-did=yes]');
+    assert.equal(await page.locator('#didYes a[href="tel:997"]').isVisible(), true);
   });
 
   await step('scans the reported STR link', async () => {
@@ -73,7 +90,7 @@ const run = async () => {
     assert.match(await page.locator('#outcome').innerText(), /aplikasi Android/);
     await shot('02-link-ms');
     await page.reload();
-    await page.waitForFunction(() => /\d/.test(document.querySelector('#num').textContent));
+    await page.waitForFunction(() => document.querySelector('#legendInfo').textContent.length > 0);
     assert.equal(await page.locator('h1').innerText(), 'Semak pautan sebelum anda klik.');
     await page.click('#langBtn');
     assert.equal(await page.locator('h1').innerText(), 'Check a link before you click it.');
@@ -83,8 +100,8 @@ const run = async () => {
     await page.click('#tab-qr');
     await page.setInputFiles('#qrFile', await qrFile('link.png', 'https://maybank2u.com.my.secure-verify.top/login'));
     await page.waitForFunction(() => !document.querySelector('#qrBanner').hidden);
-    assert.ok(parseInt(await page.locator('#num').innerText()) >= 65);
-    assert.match(await page.locator('#source').innerText(), /secure-verify\.top/);
+    await page.waitForFunction(n => parseInt(document.querySelector('#num').textContent) >= n, 65);
+    assert.match(await page.locator('#source').textContent(), /secure-verify\.top/);
     await shot('03-qr-link');
   });
 
@@ -95,7 +112,7 @@ const run = async () => {
     await page.setInputFiles('#qrFile', await qrFile('fake.png', fakePay, { scale: 3, margin: 40 }));
     await page.waitForFunction(() => /BUDI TRADING/.test(document.querySelector('#qrFacts').textContent));
     assert.match(await page.locator('#qrFindings').innerText(), /checksum/);
-    assert.ok(parseInt(await page.locator('#num').innerText()) >= 35);
+    await page.waitForFunction(n => parseInt(document.querySelector('#num').textContent) >= n, 35);
     await shot('04-qr-fake-pay');
   });
 
@@ -175,11 +192,11 @@ const run = async () => {
     await page.fill('#url', 'https://scam.example/');
     await page.click('#goLink');
     await page.waitForFunction(() => /Hidden behind Cloudflare/.test(document.querySelector('#live').textContent));
-    const live = await page.locator('#live').innerText();
+    const live = await page.locator('#live').textContent();
     assert.doesNotMatch(live, /San Francisco, United States/);
     assert.match(live, /abuse@cloudflare\.com/);
     await page.click('#langBtn');
-    assert.match(await page.locator('#live').innerText(), /Tersembunyi di sebalik Cloudflare/);
+    assert.match(await page.locator('#live').textContent(), /Tersembunyi di sebalik Cloudflare/);
     await page.click('#langBtn');
     await page.unroute('**/api/enrich');
   });
@@ -191,7 +208,7 @@ const run = async () => {
     const phone = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
     const p = await phone.newPage();
     await p.goto(BASE + '#' + lang);
-    await p.waitForFunction(() => /\d/.test(document.querySelector('#num').textContent));
+    await p.waitForFunction(() => document.querySelector('#legendInfo').textContent.length > 0);
     await step(`no sideways scrolling on a 360px phone (${lang})`, async () => {
       for (const s of ['link', 'qr', 'mail']) {
         await p.evaluate(x => document.querySelector(`[data-sample=${x}]`).click(), s);

@@ -64,7 +64,10 @@
         </div>
         <div id="pane-link" role="tabpanel" aria-labelledby="tab-link" class="pane">
           <label class="fieldlabel" for="url" data-t="urlLabel">Suspicious link</label>
-          <input type="text" id="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="4096" data-t-ph="urlPh">
+          <div class="inrow">
+            <input type="text" id="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="4096" data-t-ph="urlPh">
+            <button type="button" class="pastebtn" id="pasteBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 11h6M9 15h4"/></svg><span data-t="paste">Paste</span></button>
+          </div>
           <button class="go" id="goLink" type="submit" data-t="scanLink">Scan link</button>
         </div>
         <div id="pane-qr" role="tabpanel" aria-labelledby="tab-qr" class="pane" hidden>
@@ -96,14 +99,18 @@
 
       <section class="card board" id="board" aria-labelledby="boardTitle">
         <div class="boardhead"><h2 id="boardTitle" data-t="boardTitle">Risk index</h2><p class="sample" id="sampleNote" data-t="sample" hidden></p></div>
+        <p class="sr" id="announce" aria-live="polite"></p>
         <div class="readout">
-          <div class="num" id="num" aria-live="polite">0<small data-t="risk">/ 100 risk</small></div>
-          <div class="verdict" id="verdict"><b data-t="waiting">Waiting</b><span data-t="nothing">Nothing scanned yet</span></div>
+          <div class="num" id="num"><span class="dash">–</span></div>
+          <div class="verdict" id="verdict" tabindex="-1"><div><b data-t="waiting">Your result will appear here</b><span data-t="nothing">Paste a link and press Scan link</span></div></div>
         </div>
+        <p class="stamp" id="stamp"></p>
+        <p class="calm" id="calm"></p>
         <p class="action" id="action"></p>
+        <button type="button" class="share" id="shareBtn" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.4-4.2A8 8 0 1 1 8.6 19z"/><path d="M9.5 9.5c.3 1.9 2.6 4.4 5 5l1.2-1.2-1.8-1-.8.7c-.9-.4-1.8-1.3-2.2-2.2l.7-.8-1-1.8z"/></svg><span data-t="share">Warn family on WhatsApp</span></button>
         <div class="scale" aria-hidden="true">
           <div class="zones"><span class="z-low"></span><span class="z-caution"></span><span class="z-suspicious"></span><span class="z-danger"></span></div>
-          <div class="pointer" id="pointer"></div>
+          <div class="pointer" id="pointer" style="visibility:hidden"></div>
           <div class="nums"><span>0</span><span>15</span><span>35</span><span>65</span><span>100</span></div>
         </div>
         <h3 class="legendtitle" data-t="legendLabel">What the numbers mean</h3>
@@ -122,7 +129,7 @@
     </div>
   </section>
 
-  <div class="results" id="results">
+  <div class="results" id="results" hidden>
     <div class="wrap">
       <div class="banner" id="qrBanner" hidden></div>
       <h2 class="sr" data-t="summary">Summary</h2>
@@ -140,11 +147,11 @@
           </section>
         </div>
         <div>
-          <section class="card block">
-            <h2 data-t="origin">Where it comes from</h2>
+          <details class="card block tech">
+            <summary><span><b data-t="origin">Where it comes from</b><small data-t="techTitle">Technical details, for family or IT</small></span></summary>
             <dl class="facts" id="source"></dl>
             <div id="live"></div>
-          </section>
+          </details>
         </div>
       </div>
 
@@ -212,9 +219,17 @@
   <section class="advice">
     <div class="wrap">
       <h2 data-t="whatToDo">What to do now</h2>
+      <div class="didclick" id="didClick" hidden>
+        <h3 data-t="didClick">Did you already tap it, pay or type anything in?</h3>
+        <div class="yn"><button type="button" data-did="yes" data-t="yes">Yes</button><button type="button" data-did="no" data-t="no">No</button></div>
+        <div id="didYes" hidden><a class="call" href="tel:997"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><span><b data-t="call997">Call 997 (NSRC) now</b><small data-t="call997Sub"></small></span></a></div>
+        <p id="didNo" class="didno" data-t="noMsg" hidden></p>
+      </div>
       <ol class="tips" id="tips"></ol>
+      <div class="phonescam"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><div><h3 data-t="phoneTitle"></h3><p data-t="phoneText"></p></div></div>
       <details class="clicked" id="clicked">
         <summary data-t="clicked">Already clicked, paid or typed something in?</summary>
+        <a class="call" href="tel:997"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><span><b data-t="call997">Call 997 (NSRC) now</b><small data-t="call997Sub"></small></span></a>
         <ol id="clickedSteps"></ol>
       </details>
       <div class="reports">
