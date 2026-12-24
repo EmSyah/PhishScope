@@ -114,7 +114,7 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
   }
 
   const tile = (k, v, sub, cls = '') => v ? `<div class="tile ${cls}"><span>${esc(k)}</span><b>${esc(v)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>` : '';
-  const lookupText = state => T.ui(state === 'loading' ? 'tPending' : 'tOffline');
+  const lookupText = state => state === 'failed' ? '—' : T.ui(state === 'loading' ? 'tPending' : 'tOffline');
   const whereOf = g => g.private ? T.ui('privateNet') : g.cdn ? T.ui('behindCdn', { cdn: g.cdn }) : place(g) || countryName(g.net && g.net.country) || '—';
 
   function findingsHTML(list, emptyText) {
