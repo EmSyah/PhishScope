@@ -11,7 +11,7 @@
 | **Clickjacking and framing** | `frame-ancestors 'none'` and `X-Frame-Options: DENY`. |
 | **Leaking what visitors check** | QR images and emails are processed on the visitor's device. Fonts and libraries are served from the site itself, so no third party sees visitors. `Referrer-Policy: no-referrer`. History stays in the visitor's own browser storage and can be cleared. Nothing is logged by the app. |
 | **Secret QR content** | WhatsApp, Telegram and Discord login codes are shown only in part. |
-| **API keys** | Stored as Cloudflare secrets or environment variables, used only server-side, never sent to the browser. |
+| **API keys** (`IPINFO_TOKEN`, blocklist keys) | Stored as Cloudflare secrets or environment variables, used only server-side, never sent to the browser. |
 | **Supply chain** | No runtime dependencies. The two bundled third-party files (jsQR, Apache-2.0; Geist font, OFL-1.1) are committed copies from npm, not fetched at runtime. |
 
 ## Post-quantum cryptography (PQC)
@@ -22,7 +22,7 @@
 
 **What is not, and why.** Website certificates (the signatures proving the site is genuine) are still classical (ECDSA or RSA) across the whole web; post-quantum certificates (ML-DSA, FIPS 204) are not yet issued by public certificate authorities. This affects authenticity only once a large quantum computer exists, not the secrecy of traffic recorded today. When Cloudflare enables PQ certificates, the site gets them with no code change.
 
-Calls the server makes to outside services (ipwho.is, rdap.org, Google Safe Browsing, VirusTotal, URLhaus) use whatever key exchange those services support. They carry only the domain or IP being checked and, for blocklists, the operator's API key.
+Calls the server makes to outside services (ipinfo.io when `IPINFO_TOKEN` is set, ipwho.is, rdap.org, Google Safe Browsing, VirusTotal, URLhaus) use whatever key exchange those services support. They carry only the domain or IP being checked and, for blocklists, the operator's API key.
 
 **Deliberately not done.** Adding a JavaScript post-quantum library to the page would protect nothing: there is no data to encrypt. It would add code and risk. Sound cryptography comes from the platform's audited TLS stack, not app-level additions.
 

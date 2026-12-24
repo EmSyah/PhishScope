@@ -105,7 +105,7 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
   const fact = (k, vHtml) => vHtml ? `<dt>${esc(k)}</dt><dd>${vHtml}</dd>` : '';
   const factT = (k, v) => v ? fact(k, esc(v)) : '';
   const fmtDate = d => { const t = Date.parse(d); return isNaN(t) ? String(d || '') : new Date(t).toLocaleDateString(T.lang === 'ms' ? 'ms-MY' : 'en-GB', { year: 'numeric', month: 'short', day: 'numeric' }); };
-  const place = g => [g.city, g.region, g.country].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(', ');
+  const place = g => [g.city, g.region, countryName(g.country)].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(', ');
   const countryName = cc => { try { return cc && /^[A-Z]{2}$/i.test(cc) ? new Intl.DisplayNames([T.lang], { type: 'region' }).of(cc.toUpperCase()) : cc; } catch (e) { return cc; } };
   const copyBtn = (v, msgKey) => `<button type="button" class="ghost" data-copy="${esc(v)}" data-msg="${esc(msgKey || 'copied')}">${esc(T.ui('copy'))}</button>`;
 

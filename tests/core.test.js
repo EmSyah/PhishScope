@@ -117,3 +117,31 @@ test('ipInfo marks a Cloudflare address and keeps the registry country when loca
     assert.equal(t.error, 'Reached limit');
   } finally { globalThis.fetch = realFetch; }
 });
+
+test('ipinfo is used when a token is set, with Lite and ipwho.is as fallbacks', async () => {
+  const realFetch = globalThis.fetch, asked = [];
+  const deps = { resolve: async () => [] };
+  const rdap = () => Response.json({ name: 'TTDOTCOM-MY', country: 'MY', entities: [] });
+  try {
+    globalThis.fetch = async u => { u = String(u); asked.push(u);
+      if (u.startsWith('https://ipinfo.io/')) return Response.json({ ip: '161.142.119.151', hostname: 'host.time.net.my', city: 'Shah Alam', region: 'Selangor', country: 'MY', loc: '3.0733,101.5185', org: 'AS9930 TIME dotCom Berhad' });
+      return rdap(); };
+    const full = await ipInfo('161.142.119.151', deps, { IPINFO_TOKEN: 'tok' });
+    assert.deepEqual([full.city, full.region, full.country, full.asn, full.org, full.lat, full.reverse], ['Shah Alam', 'Selangor', 'MY', 9930, 'TIME dotCom Berhad', 3.0733, 'host.time.net.my']);
+    assert.ok(asked[0].includes('token=tok') && !asked.some(x => x.includes('ipwho.is')));
+
+    asked.length = 0;
+    globalThis.fetch = async u => { u = String(u); asked.push(u);
+      if (u.startsWith('https://ipinfo.io/')) return new Response('{}', { status: 403 });
+      if (u.startsWith('https://api.ipinfo.io/lite/')) return Response.json({ asn: 'AS13335', as_name: 'Cloudflare, Inc.', country_code: 'US', country: 'United States' });
+      return rdap(); };
+    const lite = await ipInfo('104.16.1.1', deps, { IPINFO_TOKEN: 'tok' });
+    assert.deepEqual([lite.country, lite.asn, lite.city, lite.cdn], ['United States', 13335, '', 'Cloudflare']);
+
+    asked.length = 0;
+    globalThis.fetch = async u => { u = String(u); asked.push(u);
+      return u.includes('ipwho.is') ? Response.json({ success: true, country: 'Malaysia', city: 'Ipoh', connection: { asn: 4788, org: 'TM' } }) : rdap(); };
+    assert.equal((await ipInfo('118.100.233.74', deps)).city, 'Ipoh');
+    assert.ok(!asked.some(x => x.includes('ipinfo')));
+  } finally { globalThis.fetch = realFetch; }
+});

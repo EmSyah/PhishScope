@@ -120,7 +120,7 @@ const server = http.createServer(async (req, res) => {
       if (u.pathname === '/api/ip') {
         const ip = String(body.ip || '').trim();
         if (!validIp(ip)) return send(res, 400, { error: 'Not a valid IP address' });
-        return send(res, 200, await cached('ip:' + ip, 3600e3, () => ipInfo(ip, deps)));
+        return send(res, 200, await cached('ip:' + ip, 3600e3, () => ipInfo(ip, deps, process.env)));
       }
       return send(res, 404, { error: 'Not found' });
     }

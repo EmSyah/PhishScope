@@ -104,16 +104,37 @@ export function cdnOf(asn, ...names) {
   return m ? (m[1].toLowerCase() === 'cloudfront' ? 'Amazon CloudFront' : m[1][0].toUpperCase() + m[1].slice(1).toLowerCase()) : '';
 }
 
-export async function ipInfo(ip, deps) {
+// Location in ipwho.is's shape. With IPINFO_TOKEN set, ipinfo answers first: its full API (city, region,
+// coordinates) and else its Lite API (country and network only); ipwho.is is the fallback.
+async function locate(ip, env) {
+  const t = env && env.IPINFO_TOKEN, q = encodeURIComponent(ip);
+  if (t) {
+    const asnOf = v => +(String(v || '').match(/^AS(\d+)/i) || [])[1] || undefined;
+    try {
+      const j = await getJSON(`https://ipinfo.io/${q}/json?token=${encodeURIComponent(t)}`);
+      const [lat, lon] = String(j.loc || '').split(',').map(Number);
+      return { success: true, country: j.country || '', country_code: j.country || '', region: j.region || '', city: j.city || '',
+        latitude: j.loc ? lat : undefined, longitude: j.loc ? lon : undefined, hostname: j.hostname || '',
+        connection: { asn: asnOf(j.org), org: String(j.org || '').replace(/^AS\d+\s*/i, '') } };
+    } catch (e) { /* the token may be Lite-only: try Lite */ }
+    try {
+      const j = await getJSON(`https://api.ipinfo.io/lite/${q}?token=${encodeURIComponent(t)}`);
+      return { success: true, country: j.country || '', country_code: j.country_code || '', connection: { asn: asnOf(j.asn), org: j.as_name || '' } };
+    } catch (e) { /* fall back to ipwho.is */ }
+  }
+  return getJSON(`https://ipwho.is/${q}`).catch(e => ({ success: false, message: errText(e) }));
+}
+
+export async function ipInfo(ip, deps, env = {}) {
   if (A.isPrivateIP(ip)) return { ip, private: true };
   const ptr = A.isIPv4(ip) ? ip.split('.').reverse().join('.') + '.in-addr.arpa' : null;
   const [geo, rev, net] = await Promise.all([
-    getJSON(`https://ipwho.is/${encodeURIComponent(ip)}`).catch(e => ({ success: false, message: errText(e) })),
+    locate(ip, env),
     ptr ? deps.resolve(ptr, 'PTR').catch(() => []) : Promise.resolve([]),
     settle(rdapIp(ip)),
   ]);
   const asn = geo.connection && geo.connection.asn;
-  const out = { ip, reverse: rev[0] || '', net: net.error ? null : net,
+  const out = { ip, reverse: rev[0] || geo.hostname || '', net: net.error ? null : net,
     cdn: cdnOf(asn, geo.connection && geo.connection.org, geo.connection && geo.connection.isp, net.org, net.netName) };
   if (geo.success === false) return { ...out, error: geo.message || 'Location lookup failed' };
   return {
@@ -252,8 +273,8 @@ export async function enrich(rawUrl, env, deps) {
   const finalHost = chain.final ? hostOf(chain.final) : host;
   const moved = finalHost && A.registeredDomain(finalHost) !== base.registered;
   const [hosting, finalHosting, finalWhois] = await Promise.all([
-    ip ? settle(ipInfo(ip, deps)) : null,
-    moved ? settle((async () => { const d = await resolveHost(finalHost, deps); const fip = d.a[0] || d.aaaa[0]; return fip ? ipInfo(fip, deps) : null; })()) : null,
+    ip ? settle(ipInfo(ip, deps, env)) : null,
+    moved ? settle((async () => { const d = await resolveHost(finalHost, deps); const fip = d.a[0] || d.aaaa[0]; return fip ? ipInfo(fip, deps, env) : null; })()) : null,
     moved && !isIP(finalHost) ? settle(rdapDomain(A.registeredDomain(finalHost))) : null,
   ]);
   let finalCheck = null;

@@ -33,6 +33,7 @@ You get an address like `phishscope.pages.dev`, with live lookups included.
 **From your computer:** `npx wrangler login`, then `npx wrangler pages deploy`.
 
 **After deploying:**
+- *ipinfo (recommended):* make a free account at ipinfo.io, then Settings › Variables and Secrets › add `IPINFO_TOKEN` as a **secret** and redeploy. Location then comes from ipinfo (city and region on plans that include them, country and network on the free Lite plan); without it, the free ipwho.is service is used.
 - *Blocklists (optional):* Settings › Variables and Secrets › add `GSB_API_KEY`, `VT_API_KEY` or `URLHAUS_KEY` as **secrets**, then redeploy.
 - *Rate limit (recommended before sharing widely):* Security › WAF › Rate limiting rules › paths starting with `/api/`, about 20 requests per minute per IP. Needs a custom domain on Cloudflare; the app also has a softer built-in limit.
 - *Check:* open the site; the header should say "Live lookups on" and "Post-quantum protected connection" in a recent browser.
@@ -45,7 +46,7 @@ Node 18 or newer, nothing to install:
 
     node server.js        # http://localhost:3000   (PORT=8080 node server.js to change the port)
 
-Blocklist keys work the same way as environment variables.
+`IPINFO_TOKEN` and the blocklist keys work the same way, as environment variables (`set IPINFO_TOKEN=...` on Windows before `node server.js`).
 
 ## Offline single file
 
