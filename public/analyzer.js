@@ -227,7 +227,7 @@
     // International letters are normal (bücher.de, пример.рф); the trick is a name that mixes look-alike alphabets,
     // or one written wholly in letters that look Latin (Cyrillic "аррӏе").
     const fakeLatin = l => ['Latin', 'Cyrillic', 'Greek', 'Armenian'].filter(sc => new RegExp(`\\p{Script=${sc}}`, 'u').test(l)).length > 1 ||
-      (/[^\x00-\x7f]/.test(l) && [...l].every(c => HOMO[c] || /[a-z0-9-]/.test(c)));
+      (/[^\x00-\x7f]/.test(l) && [...l].every(c => /[a-z0-9-]/.test(c) || (HOMO[c] && !/\p{Script=Latin}/u.test(c))));
     if (shown.split('.').some(fakeLatin)) add('puny', 35, { shown });
     if (RISKY_TLDS.includes(tld)) add('tld', 12, { tld });
     const shortener = SHORTENERS.includes(reg) || SHORTENERS.includes(host);

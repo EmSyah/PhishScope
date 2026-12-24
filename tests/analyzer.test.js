@@ -54,7 +54,7 @@ test('IP addresses disguised as one number or in hex are flagged, plain ones are
 });
 
 test('international names are not flagged; mixing alphabets in one name is', () => {
-  for (const u of ['https://bücher.de/', 'https://münchen.de/', 'https://пример.рф/', 'https://例子.中国/', 'https://xn--bcher-kva.de/'])
+  for (const u of ['https://bücher.de/', 'https://münchen.de/', 'https://пример.рф/', 'https://例子.中国/', 'https://xn--bcher-kva.de/', 'https://kırmızı.com.tr/', 'https://łata.pl/'])
     assert.ok(A.analyzeUrl(u).score < 15, `${u} scored ${A.analyzeUrl(u).score}`);
   for (const u of ['https://аpple.com/', 'https://xn--pple-43d.com/', 'https://pаypal-login.com/'])
     assert.ok(A.analyzeUrl(u).findings.some(f => f.id === 'puny') && A.analyzeUrl(u).score >= 35, u);
