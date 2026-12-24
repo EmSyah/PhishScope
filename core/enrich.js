@@ -22,7 +22,7 @@ export const isIP = h => A.isIPv4(h) || A.isIPv6(h);
 const hostOf = u => { try { return new URL(u).hostname.toLowerCase().replace(/^\[|\]$/g, ''); } catch (e) { return ''; } };
 
 export async function getJSON(url, opts = {}) {
-  const res = await fetch(url, { ...opts, signal: AbortSignal.timeout(TIMEOUT), headers: { 'user-agent': UA_TOOL, accept: 'application/json', ...(opts.headers || {}) } });
+  const res = await fetch(url, { ...opts, signal: AbortSignal.timeout(opts.timeout || TIMEOUT), headers: { 'user-agent': UA_TOOL, accept: 'application/json', ...(opts.headers || {}) } });
   if (!res.ok) throw new Error(`${new URL(url).host} answered ${res.status}`);
   return res.json();
 }
@@ -106,19 +106,21 @@ export function cdnOf(asn, ...names) {
 
 // Location in ipwho.is's shape. With IPINFO_TOKEN set, ipinfo answers first: its full API (city, region,
 // coordinates) and else its Lite API (country and network only); ipwho.is is the fallback.
+// shortcut: remembered per server process, so after upgrading from Lite restart the Node server (Cloudflare recycles on its own).
+let ipinfoLiteOnly = false;
 async function locate(ip, env) {
   const t = env && env.IPINFO_TOKEN, q = encodeURIComponent(ip);
   if (t) {
     const asnOf = v => +(String(v || '').match(/^AS(\d+)/i) || [])[1] || undefined;
-    try {
-      const j = await getJSON(`https://ipinfo.io/${q}/json?token=${encodeURIComponent(t)}`);
+    if (!ipinfoLiteOnly) try {
+      const j = await getJSON(`https://ipinfo.io/${q}/json?token=${encodeURIComponent(t)}`, { timeout: 3000 });
       const [lat, lon] = String(j.loc || '').split(',').map(Number);
       return { success: true, country: j.country || '', country_code: j.country || '', region: j.region || '', city: j.city || '',
         latitude: j.loc ? lat : undefined, longitude: j.loc ? lon : undefined, hostname: j.hostname || '',
         connection: { asn: asnOf(j.org), org: String(j.org || '').replace(/^AS\d+\s*/i, '') } };
-    } catch (e) { /* the token may be Lite-only: try Lite */ }
+    } catch (e) { if (/answered 40[13]/.test(e.message)) ipinfoLiteOnly = true; /* a Lite-only token: use Lite from now on */ }
     try {
-      const j = await getJSON(`https://api.ipinfo.io/lite/${q}?token=${encodeURIComponent(t)}`);
+      const j = await getJSON(`https://api.ipinfo.io/lite/${q}?token=${encodeURIComponent(t)}`, { timeout: 3000 });
       return { success: true, country: j.country || '', country_code: j.country_code || '', connection: { asn: asnOf(j.asn), org: j.as_name || '' } };
     } catch (e) { /* fall back to ipwho.is */ }
   }

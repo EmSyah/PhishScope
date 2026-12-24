@@ -137,6 +137,9 @@ test('ipinfo is used when a token is set, with Lite and ipwho.is as fallbacks', 
       return rdap(); };
     const lite = await ipInfo('104.16.1.1', deps, { IPINFO_TOKEN: 'tok' });
     assert.deepEqual([lite.country, lite.asn, lite.city, lite.cdn], ['United States', 13335, '', 'Cloudflare']);
+    asked.length = 0;
+    await ipInfo('104.16.1.2', deps, { IPINFO_TOKEN: 'tok' });
+    assert.ok(!asked.some(x => x.startsWith('https://ipinfo.io/')), 'a refused full-API token goes straight to Lite next time');
 
     asked.length = 0;
     globalThis.fetch = async u => { u = String(u); asked.push(u);

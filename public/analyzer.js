@@ -207,7 +207,9 @@
     if (!['http', 'https', 'ftp'].includes(scheme)) return { error: 'notlink' };
 
     const host = u.hostname.toLowerCase().replace(/\.$/, '');
-    if (!host || (!host.includes('.') && !isIPv4(host) && !isIPv6(host) && !/^(\d+|0x[0-9a-f]+)$/i.test(host))) return { error: 'notlink' };
+    if (!host || (!host.includes('.') && !isIPv6(host))) return { error: 'notlink' };
+    // The host as typed: the URL parser turns 0xb9dc652d or 3118228781 into 185.220.101.45 before any check sees it.
+    const typedHost = fixed.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').split(/[/?#]/)[0].split('@').pop().replace(/:\d+$/, '').toLowerCase().replace(/\.$/, '');
     const shown = unicodeHost(host);
     const reg = registeredDomain(host);
     const regLabel = reg.split('.')[0];
@@ -218,7 +220,7 @@
     const bareIp = isIPv4(host) || isIPv6(host);
 
     if (bareIp) add('ip-host', 30, { host });
-    if (/^\d+$/.test(host) || /^0x[0-9a-f]+$/i.test(host)) add('ip-obf', 35, {});
+    if (isIPv4(host) && typedHost !== host) add('ip-obf', 35, {});
     if (scheme === 'http') add('no-tls', 10, {});
     if (u.username || u.password || /@/.test(input.split('?')[0].replace(/^[a-z]+:\/\//i, '').split('/')[0])) add('userinfo', 35, { host });
     if (/xn--/i.test(host)) add('puny', 30, { shown });

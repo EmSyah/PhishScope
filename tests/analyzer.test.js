@@ -46,6 +46,13 @@ test('bad input gives an error code, not a crash', () => {
     assert.equal(A.analyzeUrl(input).error, code, JSON.stringify(input));
 });
 
+test('IP addresses disguised as one number or in hex are flagged, plain ones are not', () => {
+  for (const u of ['http://0xb9dc652d/', 'http://3118228781/login', 'http://0xb9.0xdc.101.45/', 'http://0271.0334.0145.055/', 'http://user@0xb9dc652d:8080/x'])
+    assert.ok(A.analyzeUrl(u).findings.some(f => f.id === 'ip-obf'), u);
+  for (const u of ['http://185.220.101.45/', 'http://185.220.101.45:8080/a', 'https://example.com/0xb9dc652d', 'http://[2606:4700::1111]/'])
+    assert.ok(!A.analyzeUrl(u).findings.some(f => f.id === 'ip-obf'), u);
+});
+
 test('defanged links are read and real domains found', () => {
   const r = A.analyzeUrl('hxxps://login.example[.]co[.]uk/path');
   assert.equal(r.host, 'login.example.co.uk');
