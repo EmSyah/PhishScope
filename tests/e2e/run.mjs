@@ -57,7 +57,7 @@ const run = async () => {
   });
 
   await step('scans the reported STR link', async () => {
-    await page.fill('#url', 'https://str-semakan.rqgapk.com/');
+    await page.fill('#url', 'https://str-semakan.bantuan-apk.example/');
     await page.click('#goLink');
     await page.waitForFunction(() => parseInt(document.querySelector('#num').textContent) >= 65);
     const text = await page.locator('#findings').innerText();
@@ -131,7 +131,8 @@ const run = async () => {
   await step('spoofed email sample traces the sender', async () => {
     await page.click('[data-sample=mail]');
     await page.waitForFunction(() => !document.querySelector('#mailView').hidden);
-    assert.match(await page.locator('#sender').innerText(), /185\.220\.101\.45/);
+    assert.match(await page.locator('#sender').innerText(), /203\.0\.113\.45/);
+    assert.match(await page.locator("#sender").innerText(), /made-up example|contoh rekaan/);
     assert.match(await page.locator('#mailFindings').innerText(), /DMARC/);
     assert.ok(await page.locator('#mailLinks tbody tr').count() >= 2);
     await shot('05-mail');

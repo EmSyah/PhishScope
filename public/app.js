@@ -22,16 +22,17 @@
     return body('ALI ENTERPRISE TRADING') + Q.crc16(real);
   })();
   const SAMPLES = {
-    link: 'hxxps://str-semakan.rqgapk[.]com/permohonan/login',
+    // Every sample uses .example, a name reserved so that it can never be a real website.
+    link: 'hxxps://str-semakan.bantuan-rakyat[.]example/permohonan/login',
     safe: 'https://www.hasil.gov.my/',
     qr: emvSample,
     mail: `Received: from mx2.mailhost.example (mx2.mailhost.example [10.12.0.8])
         by inbox.example.org with ESMTPS id 4f1c; Tue, 15 Dec 2026 08:42:19 +0800
-Received: from vps-2231.cheaphost.example (unknown [185.220.101.45])
+Received: from vps-2231.cheaphost.example (unknown [203.0.113.45])
         by mx2.mailhost.example with SMTP id a91; Tue, 15 Dec 2026 08:42:16 +0800
 Authentication-Results: inbox.example.org; spf=softfail smtp.mailfrom=maybank2u.com.my; dkim=none; dmarc=fail header.from=maybank2u.com.my
-From: "Maybank Security" <alert@maybank2u-secure-centre.co>
-Reply-To: maybank.helpdesk.my@gmail.com
+From: "Maybank Security" <alert@maybank2u-secure-centre.example>
+Reply-To: maybank.helpdesk.my@freemail.example
 Return-Path: <bounce@vps-2231.cheaphost.example>
 To: you@example.org
 Subject: Akaun anda telah disekat / Your account is suspended
@@ -41,8 +42,8 @@ X-Mailer: PHPMailer 6.1
 
 Pelanggan yang dihormati,
 Kami mengesan aktiviti luar biasa. Sahkan akaun anda dalam masa 24 jam:
-https://maybank2u.com.my.secure-verify.top/m2u/login?id=88213
-Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
+https://maybank2u.com.my.secure-verify.example/m2u/login?id=88213
+Jejak bayaran balik anda di https://pautan-pendek.example/3pPx9Qa`,
   };
 
   /* ---------- State ---------- */
@@ -114,7 +115,7 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
   }
 
   const tile = (k, v, sub, cls = '') => v ? `<div class="tile ${cls}"><span>${esc(k)}</span><b>${esc(v)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>` : '';
-  const lookupText = state => state === 'failed' ? '—' : T.ui(state === 'loading' ? 'tPending' : 'tOffline');
+  const lookupText = state => state === 'failed' || state === 'sample' ? '—' : T.ui(state === 'loading' ? 'tPending' : 'tOffline');
   const whereOf = g => g.private ? T.ui('privateNet') : g.cdn ? T.ui('behindCdn', { cdn: g.cdn }) : place(g) || countryName(g.net && g.net.country) || '—';
 
   function findingsHTML(list, emptyText) {
@@ -177,7 +178,7 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
     sampleShown = !!opts.sample;
     showView('link');
     if (!opts.sample) remember({ kind: opts.fromQr ? 'qr' : 'link', input: opts.fromQr ? opts.fromQr.text : input, label: r.registered || r.host || input, score: r.score, level: r.level });
-    liveState = live && /^https?$/.test(r.scheme) ? 'loading' : 'off';
+    liveState = opts.sample ? 'sample' : live && /^https?$/.test(r.scheme) ? 'loading' : 'off';
     renderAll();
     if (liveState === 'loading') enrichLink(r);
     if (opts.scroll) scrollToResults();
@@ -275,6 +276,7 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
 
   function renderLive() {
     const el = $('live');
+    if (liveState === 'sample') { el.innerHTML = `<p class="note">${esc(T.ui('sampleNoLive'))}</p>`; return; }
     if (liveState === 'off') { el.innerHTML = /^https?$/.test(lastLink.scheme) ? `<p class="note">${esc(T.ui('liveOff'))}</p>` : ''; return; }
     if (liveState === 'loading') { el.innerHTML = `<p class="note"><span class="spin"></span>${esc(T.ui('liveLoading'))}</p>`; return; }
     if (liveState === 'failed') { el.innerHTML = `<p class="note">${esc(T.ui('liveFailed', { e: T.net(liveError) }))}</p>`; return; }
@@ -320,7 +322,7 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
     showView('mail');
     if (!opts.sample) remember({ kind: 'mail', input: raw, label: m.fromAddr || m.subject || 'Email', score: mailScore(), level: P.level(mailScore()) });
     renderAll();
-    if (live && m.senderIp) getIpInfo(m.senderIp).then(d => { if (lastMail === m) { mailIpInfo = d; renderAll(); } });
+    if (live && m.senderIp && !opts.sample) getIpInfo(m.senderIp).then(d => { if (lastMail === m) { mailIpInfo = d; renderAll(); } });
     if (opts.scroll) scrollToResults();
   }
 
@@ -352,6 +354,7 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
       rows += factT(T.ui('foundIn'), T.ui('src.' + m.senderSource));
       if (m.senderHelo) rows += fact(T.ui('calledItself'), `<code>${esc(m.senderHelo)}</code>`);
       if (g) rows += ipRows(g) + (g.reverse ? fact(T.ui('reverseDns'), `<code>${esc(g.reverse)}</code>`) : '');
+      else if (sampleShown) rows += factT(T.ui('location'), T.ui('sampleNoLive'));
       else if (!live) rows += factT(T.ui('location'), T.ui('turnOnLive'));
       else rows += fact(T.ui('location'), `<span class="spin"></span>${esc(T.ui('lookingUp'))}`);
     }
@@ -366,7 +369,7 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
     const passed = [m.spf, m.dkim, m.dmarc].filter(v => /pass/.test(v || '')).length;
     const worst = m.links.reduce((a, b) => !a || b.r.score > a.r.score ? b : a, null);
     $('tiles').innerHTML = tile(T.ui('tSender'), m.senderIp || '—') +
-      (m.senderIp ? tile(T.ui('tWhere'), g ? whereOf(g) : lookupText(live ? 'loading' : 'off'), g && ((g.net && g.net.org) || g.org)) : '') +
+      (m.senderIp ? tile(T.ui('tWhere'), g ? whereOf(g) : lookupText(sampleShown ? 'sample' : live ? 'loading' : 'off'), g && ((g.net && g.net.org) || g.org)) : '') +
       tile(T.ui('tChecks'), T.ui('tChecksV', { n: passed }), '', passed === 3 ? 'good' : passed < 2 ? 'bad' : '') +
       tile(T.ui('tLinks'), String(m.links.length), worst ? `${worst.r.registered} · ${worst.r.score}/100` : '', worst && worst.r.score >= 65 ? 'bad' : '');
     $('mailLinksBlock').hidden = !m.links.length;
@@ -579,8 +582,8 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
   /* ---------- Practice quiz ---------- */
 
   // Each answer comes from the analyzer itself, so the quiz can never disagree with the checker.
-  const QUIZ = [['q1', 'https://maybank2u-secure-centre.co/login'], ['q2', 'https://www.hasil.gov.my/'], ['q3', 'https://poslaju-parcel.track-my.top/bayar'],
-    ['q4', 'https://www.jpj.gov.my/'], ['q5', 'http://jpj-saman.online/semak'], ['q6', 'https://www.maybank2u.com.my/']];
+  const QUIZ = [['q1', 'https://maybank2u-secure-centre.example/login'], ['q2', 'https://www.hasil.gov.my/'], ['q3', 'https://poslaju-parcel.track-my.example/bayar'],
+    ['q4', 'https://www.jpj.gov.my/'], ['q5', 'http://jpj-saman.example/semak'], ['q6', 'https://www.maybank2u.com.my/']];
   function renderQuiz() {
     let right = 0;
     $('qcards').innerHTML = QUIZ.map(([q, url], i) => {
@@ -662,9 +665,9 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
     else if (t.dataset.mode) { setMode(t.dataset.mode); (t.dataset.mode === 'link' ? $('url') : t.dataset.mode === 'mail' ? $('headers') : $('qrFile')).focus(); }
     else if (t.dataset.sample) {
       const s = t.dataset.sample;
-      if (s === 'mail') { setMode('mail'); $('headers').value = SAMPLES.mail; scanMail(SAMPLES.mail, { scroll: true }); }
-      else if (s === 'qr') { setMode('qr'); handleQrText(SAMPLES.qr, { scroll: true }); }
-      else { setMode('link'); $('url').value = SAMPLES[s]; scanLink(SAMPLES[s], { scroll: true }); }
+      if (s === 'mail') { setMode('mail'); $('headers').value = SAMPLES.mail; scanMail(SAMPLES.mail, { scroll: true, sample: true }); }
+      else if (s === 'qr') { setMode('qr'); handleQrText(SAMPLES.qr, { scroll: true, sample: true }); }
+      else { setMode('link'); $('url').value = SAMPLES[s]; scanLink(SAMPLES[s], { scroll: true, sample: true }); }
     }
     else if (t.dataset.copy) copy(t.dataset.copy, T.ui(t.dataset.msg || 'copied'));
     else if (t.dataset.scan) { const x = lastMail && lastMail.links[+t.dataset.scan]; if (x) { setMode('link'); $('url').value = x.l; scanLink(x.l, { scroll: true, keepMail: true }); } }
