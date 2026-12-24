@@ -41,8 +41,17 @@
     hsbc: ['hsbc.com', 'hsbc.co.uk'], barclays: ['barclays.co.uk', 'barclays.com'], santander: ['santander.com', 'santander.co.uk'],
     trendyol: ['trendyol.com'], maybank: ['maybank2u.com.my', 'maybank.com'], cimb: ['cimbclicks.com.my', 'cimb.com'],
     touchngo: ['touchngo.com.my', 'tngdigital.com.my'], poslaju: ['pos.com.my'], shopee: ['shopee.com.my', 'shopee.com', 'shopee.co.id'],
-    lazada: ['lazada.com.my', 'lazada.com'], myeg: ['myeg.com.my'], tokopedia: ['tokopedia.com'], gojek: ['gojek.com'], grab: ['grab.com'], ptt: ['ptt.gov.tr'], edevlet: ['turkiye.gov.tr'], garanti: ['garantibbva.com.tr'], akbank: ['akbank.com'],
+    lazada: ['lazada.com.my', 'lazada.com'], myeg: ['myeg.com.my'],
+    publicbank: ['pbebank.com', 'publicbank.com.my'], pbebank: ['pbebank.com'], rhb: ['rhbgroup.com', 'rhb.com.my'], bankislam: ['bankislam.com'],
+    ambank: ['ambank.com.my', 'ambankgroup.com'], hongleong: ['hlb.com.my', 'hongleong.com.my'], affin: ['affinbank.com.my', 'affinalways.com'],
+    bsn: ['mybsn.com.my', 'bsn.com.my'], bankrakyat: ['bankrakyat.com.my', 'irakyat.com.my'], alliancebank: ['alliancebank.com.my'],
+    ocbc: ['ocbc.com.my', 'ocbc.com'], uob: ['uob.com.my', 'uob.com.sg'], agrobank: ['agrobank.com.my'], mbsb: ['mbsbbank.com', 'mbsb.com.my'], tokopedia: ['tokopedia.com'], gojek: ['gojek.com'], grab: ['grab.com'], ptt: ['ptt.gov.tr'], edevlet: ['turkiye.gov.tr'], garanti: ['garantibbva.com.tr'], akbank: ['akbank.com'],
   };
+
+  // Short names people know these brands by; too short to search for inside words, so they only count as a whole part of the address.
+  const ALIASES = { m2u: 'maybank', mbb: 'maybank', tng: 'touchngo', hlb: 'hongleong', pbb: 'publicbank', cimbclicks: 'cimb' };
+  // Links that open a chat with a stranger instead of a website.
+  const CHAT_HOSTS = ['wa.me', 'wa.link', 'chat.whatsapp.com', 'api.whatsapp.com', 'wasap.my', 't.me', 'telegram.me'];
 
   const BAIT_WORDS = ['login', 'log-in', 'signin', 'sign-in', 'verify', 'verification', 'validate', 'update', 'secure', 'security',
     'account', 'suspend', 'suspended', 'locked', 'unlock', 'confirm', 'billing', 'invoice', 'payment', 'refund', 'wallet', 'seed',
@@ -60,7 +69,7 @@
 
   // Government aid schemes and agencies that scams imitate, with the real domain ending they use.
   const GOV_SCHEMES = {
-    'gov.my': ['str', 'bsh', 'brim', 'sara', 'lhdn', 'hasil', 'jpj', 'pdrm', 'kwsp', 'epf', 'perkeso', 'socso', 'jkm', 'padu', 'mysejahtera', 'ekasih', 'budi', 'mysalam', 'jabatan', 'kerajaan'],
+    'gov.my': ['str', 'bsh', 'brim', 'sara', 'lhdn', 'hasil', 'jpj', 'pdrm', 'kwsp', 'epf', 'perkeso', 'socso', 'jkm', 'padu', 'mysejahtera', 'mysj', 'ekasih', 'budi', 'mysalam', 'jabatan', 'kerajaan'],
     'go.id': ['bansos', 'pkh', 'bpjs', 'djp', 'kemensos', 'prakerja', 'blt'],
     'gov.tr': ['edevlet', 'turkiye', 'sgk', 'gib', 'egm', 'ptt'],
     'gov.uk': ['hmrc', 'dvla', 'nhs', 'govuk'],
@@ -183,7 +192,8 @@
   const NAMES = { paypal: 'PayPal', icloud: 'iCloud', office365: 'Office 365', dhl: 'DHL', ups: 'UPS', usps: 'USPS', fedex: 'FedEx', docusign: 'DocuSign',
     wellsfargo: 'Wells Fargo', bankofamerica: 'Bank of America', metamask: 'MetaMask', tiktok: 'TikTok', ebay: 'eBay', hmrc: 'HMRC', irs: 'IRS',
     wetransfer: 'WeTransfer', sharepoint: 'SharePoint', onedrive: 'OneDrive', aliexpress: 'AliExpress', cashapp: 'Cash App', hsbc: 'HSBC',
-    ptt: 'PTT', edevlet: 'e-Devlet', touchngo: "Touch 'n Go", poslaju: 'Pos Laju', cimb: 'CIMB', myeg: 'MyEG', linkedin: 'LinkedIn', whatsapp: 'WhatsApp', youtube: 'YouTube' };
+    ptt: 'PTT', edevlet: 'e-Devlet', touchngo: "Touch 'n Go", poslaju: 'Pos Laju', cimb: 'CIMB', myeg: 'MyEG', publicbank: 'Public Bank', pbebank: 'Public Bank', rhb: 'RHB', bankislam: 'Bank Islam', ambank: 'AmBank',
+    hongleong: 'Hong Leong Bank', affin: 'Affin Bank', bsn: 'BSN', bankrakyat: 'Bank Rakyat', alliancebank: 'Alliance Bank', ocbc: 'OCBC', uob: 'UOB', mbsb: 'MBSB', linkedin: 'LinkedIn', whatsapp: 'WhatsApp', youtube: 'YouTube' };
 
   /* ---------- Link analysis ----------
      Every finding is { id, weight, p }: an id, its weight in the score, and the values its sentence needs.
@@ -223,7 +233,9 @@
     if (bareIp) add('ip-host', 30, { host });
     if (isIPv4(host) && typedHost !== host) add('ip-obf', 35, {});
     if (scheme === 'http') add('no-tls', 10, {});
-    if (u.username || u.password || /@/.test(input.split('?')[0].replace(/^[a-z]+:\/\//i, '').split('/')[0])) add('userinfo', 35, { host });
+    const userinfo = u.username || u.password || /@/.test(input.split('?')[0].replace(/^[a-z]+:\/\//i, '').split('/')[0]);
+    // Text before an @ that looks like a web address (maybank2u.com.my@evil.com) is never innocent.
+    if (userinfo) add('userinfo', /\./.test(decodeSafe(u.username)) ? 60 : 35, { host });
     // International letters are normal (bücher.de, пример.рф); the trick is a name that mixes look-alike alphabets,
     // or one written wholly in letters that look Latin (Cyrillic "аррӏе").
     const fakeLatin = l => ['Latin', 'Cyrillic', 'Greek', 'Armenian'].filter(sc => new RegExp(`\\p{Script=${sc}}`, 'u').test(l)).length > 1 ||
@@ -245,6 +257,10 @@
     if (redirParam) add('redirect', 18, { param: redirParam[0], to: truncate(redirParam[1], 60) });
     if (/\/\/.+\/\/|\/https?:/i.test(u.pathname)) add('embedurl', 12, {});
     if (ext && DANGEROUS_EXT.includes(ext)) add('file', 30, { ext });
+    if (CHAT_HOSTS.includes(host) || CHAT_HOSTS.includes(reg)) add('chat', 12, { host });
+    if (host === 'drive.google.com' && /export=download|\/uc\b/.test(u.pathname + u.search)) add('dl-host', 25, {});
+    // A login page or script inside a website's upload folder means the site was broken into.
+    if (/\/wp-(content|includes)\//.test(path) && /login|signin|verify|\.php|\.html?(\?|$)/.test(path)) add('hacked', 25, {});
 
     const baitHits = BAIT_WORDS.filter(w => new RegExp(`(^|[^a-z])${w}([^a-z]|$)`).test(host + ' ' + path) || host.includes(w))
       .filter((w, i, a) => !a.some(o => o !== w && o.includes(w)));
@@ -275,9 +291,12 @@
     let brandHit = null, lookalike = null;
     for (const [brand, domains] of Object.entries(BRANDS)) {
       const owns = domains.some(d => reg === d || host === d || host.endsWith('.' + d));
-      if (owns) { brandHit = { brand, legit: true }; break; }
-      if (brand.length >= 4 && (hayHost.includes(brand) || (path.includes(brand) && brand.length >= 5))) {
-        brandHit = brandHit || { brand, legit: false, where: hayHost.includes(brand) ? 'address' : 'path' };
+      // On a site anyone can publish to (Google Sites, Forms), the platform owning the address says nothing about the page.
+      if (owns && !free) { brandHit = { brand, legit: true }; break; }
+      if (owns) continue;
+      const aliased = Object.keys(ALIASES).some(a => ALIASES[a] === brand && hostTokens.includes(a));
+      if (aliased || (brand.length < 4 && hostTokens.includes(brand)) || (brand.length >= 4 && (hayHost.includes(brand) || (path.includes(brand) && brand.length >= 5)))) {
+        brandHit = brandHit || { brand, legit: false, where: aliased || brand.length < 4 || hayHost.includes(brand) ? 'address' : 'path' };
       }
       for (const d of domains) {
         const dl = d.split('.')[0];
@@ -300,8 +319,9 @@
   function finish(input, fixed, u, host, reg, findings, x = {}) {
     let score = scoreOf(findings);
     findings.sort((a, b) => b.weight - a.weight);
-    const trusted = !!(x.brandHit && x.brandHit.legit && findings.every(f => f.weight < 20));
-    if (trusted) score = Math.min(score, 15);
+    // A chat link on WhatsApp's or Telegram's own address still leads to a stranger, so it gets no brand trust.
+    const trusted = !!(x.brandHit && x.brandHit.legit && findings.every(f => f.weight < 20 && f.id !== 'chat'));
+    if (trusted) score = Math.min(score, 14); // stays in the low band
     return {
       input, url: fixed, host, registered: reg, shownHost: x.shown || host, scheme: x.scheme || u.protocol.replace(':', ''),
       path: u.pathname, defanged: defang(fixed), findings, score, level: level(score), trustedBrand: trusted ? cap(x.brandHit.brand) : null,

@@ -61,6 +61,16 @@ test('international names are not flagged; mixing alphabets in one name is', () 
   assert.ok(A.analyzeUrl('https://xn--80ak6aa92e.com/').score >= 65, 'all-Cyrillic "apple" is still Dangerous');
 });
 
+test('Malaysian bank fakes, Google-hosted fakes, chat links and hacked sites are not called low risk', () => {
+  for (const u of ['https://bankislam-online.com', 'https://rhb-now.com', 'https://publicbank-verify.com', 'https://bsn-myaccount.com', 'https://m2u-secure.com',
+    'https://hlb-connect.com', 'https://mysj-trace.com', 'https://sites.google.com/view/maybank2u-verify', 'https://wa.me/60123456789', 'https://t.me/bantuanstr',
+    'https://drive.google.com/uc?export=download&id=1abc', 'https://www.ukm.edu.my/wp-content/uploads/2024/m2u/login.php'])
+    assert.ok(A.analyzeUrl(u).score >= 15, `${u} scored ${A.analyzeUrl(u).score}`);
+  assert.ok(A.analyzeUrl('https://maybank2u.com.my@evil.com').score >= 65, 'a web address before @ is dangerous');
+  for (const u of ['https://www.maybank2u.com.my/', 'https://www.pbebank.com/', 'https://www.rhbgroup.com/', 'https://www.bankislam.com/', 'https://www.mybsn.com.my/', 'https://www.hasil.gov.my/'])
+    assert.ok(A.analyzeUrl(u).score < 15, `${u} scored ${A.analyzeUrl(u).score}`);
+});
+
 test('defanged links are read and real domains found', () => {
   const r = A.analyzeUrl('hxxps://login.example[.]co[.]uk/path');
   assert.equal(r.host, 'login.example.co.uk');

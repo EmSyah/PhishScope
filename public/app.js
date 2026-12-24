@@ -192,7 +192,7 @@ Jejak bayaran balik anda di https://pautan-pendek.example/3pPx9Qa`,
   function linkScore() {
     const all = linkFindings();
     let s = lastLive ? P.scoreOf(all) : lastLink.score;
-    if (lastLink.trustedBrand && !all.some(f => f.id.startsWith('live-') && f.weight >= 20)) s = Math.min(s, 15);
+    if (lastLink.trustedBrand && !all.some(f => f.id.startsWith('live-') && f.weight >= 20)) s = Math.min(s, 14);
     return s;
   }
 
