@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PhishScope</title>
-<meta name="claude:search" content="PhishScope checks suspicious links, QR codes and emails for phishing and scams without opening them, in English and Bahasa Melayu. You paste a link, upload a QR image or paste an email source and get a risk score on a large instrument-style scale, what would happen if you clicked, where the server and hosting company are, and what to do next. It looks like a precision gauge in aluminium grey with an orange pointer, like a URL scanner, QR code checker or email header analyzer.">
+<meta name="claude:search" content="PhishScope checks suspicious links, QR codes and emails for scams without opening them, in Bahasa Melayu and English, made for older people. You paste a link, upload a QR image or paste an email and get a risk number from 0 to 100 on a colour-band index like the haze index board, with a legend for the green, yellow, orange and red bands, a plain instruction, a summary dashboard, what would happen if you clicked, where it comes from, what to do next and a scam-or-safe practice quiz. Large text, navy and white, with a text-size switch.">
 <meta name="description" content="Check links, QR codes and emails for scams before you click. Free, in English and Bahasa Melayu.">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#e8e9eb">
+<meta name="theme-color" content="#0f2233">
 <link rel="canonical" href="https://phishscope.pages.dev/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="PhishScope">
@@ -32,88 +32,111 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Ccircle cx='11' cy='11' r='8' fill='none' stroke='%23111' stroke-width='2.4'/%3E%3Cpath d='M17 17l6 6' stroke='%23111' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M7 11h8' stroke='%23ff4f00' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
-<div class="wrap">
-  <header class="top">
-    <div class="mark">
-      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="11" cy="11" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M17 17l6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7 11h8" stroke="#ff4f00" stroke-width="2.4" stroke-linecap="round"/></svg>
-      PhishScope
+<header class="top wrap">
+  <a class="mark" href="./">
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="13" cy="13" r="9" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="m20 20 7 7" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M8.5 13h9" stroke="#ef7d00" stroke-width="3" stroke-linecap="round"/></svg>
+    PhishScope
+  </a>
+  <div class="tools">
+    <div class="sizer" role="group" data-t-aria="sizeLabel">
+      <button type="button" data-size="1" aria-pressed="true"><span aria-hidden="true">A</span><span class="sr">100%</span></button>
+      <button type="button" data-size="2" aria-pressed="false"><span aria-hidden="true">A+</span><span class="sr">120%</span></button>
+      <button type="button" data-size="3" aria-pressed="false"><span aria-hidden="true">A++</span><span class="sr">140%</span></button>
     </div>
-    <div class="meta">
-      <div class="pq" id="pq" hidden><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="6" width="9" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 6V4.5a2.5 2.5 0 0 1 5 0V6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span></span></div>
-      <div class="status" id="status"><i></i><span data-t="statusChecking">Checking for live lookups…</span></div>
-      <button type="button" class="langbtn" id="langBtn" lang="ms"><span aria-hidden="true" id="langShort">BM</span><span class="sr" id="langLong">Bahasa Melayu</span></button>
-    </div>
-  </header>
-</div>
+    <button type="button" class="langbtn" id="langBtn" lang="en"><span aria-hidden="true" id="langShort">EN</span><span class="sr" id="langLong">English</span></button>
+  </div>
+</header>
 
 <main>
-  <div class="wrap instrument">
+  <section class="wrap hero">
     <h1 data-t="title">Check a link before you click it.</h1>
     <p class="lede" data-t="lede"></p>
-
-    <p class="sample" id="sampleNote" data-t="sample" hidden></p>
-    <div class="readout">
-      <div class="num" id="num" aria-live="polite">0<small data-t="risk">/ 100 risk</small></div>
-      <div class="verdict" id="verdict"><b data-t="waiting">Waiting</b><span data-t="nothing">Nothing scanned yet</span></div>
-    </div>
-    <div class="scale" aria-hidden="true">
-      <div class="ticks"></div>
-      <div class="zones"><span class="zl"></span><span class="zc"></span><span class="zs"></span><span class="zd"></span></div>
-      <div class="labels"><span data-t="zLow">Low</span><span data-t="zCaution">Caution</span><span data-t="zSuspicious">Suspicious</span><span data-t="zDanger">Dangerous</span></div>
-      <div class="pointer" id="pointer"></div>
-    </div>
-
-    <form class="controls" id="form" novalidate>
-      <div class="tabs" role="tablist">
-        <button type="button" class="tab" role="tab" id="tab-link" aria-controls="pane-link" aria-selected="true" data-mode="link" data-t="tabLink">Link</button>
-        <button type="button" class="tab" role="tab" id="tab-qr" aria-controls="pane-qr" aria-selected="false" data-mode="qr" data-t="tabQr">QR code</button>
-        <button type="button" class="tab" role="tab" id="tab-mail" aria-controls="pane-mail" aria-selected="false" data-mode="mail" data-t="tabMail">Email source</button>
-      </div>
-      <div id="pane-link" role="tabpanel" aria-labelledby="tab-link" class="row">
-        <input type="text" id="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="4096" data-t-ph="urlPh" data-t-aria="urlLabel">
-        <button class="go" id="goLink" type="submit" data-t="scanLink">Scan link</button>
-      </div>
-      <div id="pane-qr" role="tabpanel" aria-labelledby="tab-qr" hidden>
-        <div class="drop" id="drop">
-          <img class="qrthumb" id="qrThumb" alt="" hidden>
-          <svg class="qrthumb" id="qrIcon" viewBox="0 0 96 96" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="5"><rect x="14" y="14" width="24" height="24" rx="3"/><rect x="58" y="14" width="24" height="24" rx="3"/><rect x="14" y="58" width="24" height="24" rx="3"/></g><g fill="currentColor"><rect x="23" y="23" width="6" height="6"/><rect x="67" y="23" width="6" height="6"/><rect x="23" y="67" width="6" height="6"/><rect x="58" y="58" width="8" height="8"/><rect x="74" y="58" width="8" height="8"/><rect x="66" y="66" width="8" height="8"/><rect x="58" y="74" width="8" height="8"/><rect x="74" y="74" width="8" height="8"/></g><path d="M8 48h80" stroke="#ff4f00" stroke-width="3"/></svg>
-          <div>
-            <b data-t="qrDrop">Drop a photo or screenshot of the QR code here</b>
-            <div class="row">
+    <div class="console">
+      <form class="card controls" id="form" novalidate>
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab" role="tab" id="tab-link" aria-controls="pane-link" aria-selected="true" data-mode="link"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg><span data-t="tabLink">Link</span></button>
+          <button type="button" class="tab" role="tab" id="tab-qr" aria-controls="pane-qr" aria-selected="false" data-mode="qr" tabindex="-1"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5M20.5 14v6.5H14v-3"/></svg><span data-t="tabQr">QR code</span></button>
+          <button type="button" class="tab" role="tab" id="tab-mail" aria-controls="pane-mail" aria-selected="false" data-mode="mail" tabindex="-1"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 7 8.5-7"/></svg><span data-t="tabMail">Email source</span></button>
+        </div>
+        <div id="pane-link" role="tabpanel" aria-labelledby="tab-link" class="pane">
+          <label class="fieldlabel" for="url" data-t="urlLabel">Suspicious link</label>
+          <input type="text" id="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="4096" data-t-ph="urlPh">
+          <button class="go" id="goLink" type="submit" data-t="scanLink">Scan link</button>
+        </div>
+        <div id="pane-qr" role="tabpanel" aria-labelledby="tab-qr" class="pane" hidden>
+          <div class="drop" id="drop">
+            <img class="qrthumb" id="qrThumb" alt="" hidden>
+            <svg class="qrthumb" id="qrIcon" viewBox="0 0 96 96" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="5"><rect x="14" y="14" width="24" height="24" rx="3"/><rect x="58" y="14" width="24" height="24" rx="3"/><rect x="14" y="58" width="24" height="24" rx="3"/></g><g fill="currentColor"><rect x="23" y="23" width="6" height="6"/><rect x="67" y="23" width="6" height="6"/><rect x="23" y="67" width="6" height="6"/><rect x="58" y="58" width="8" height="8"/><rect x="74" y="58" width="8" height="8"/><rect x="66" y="66" width="8" height="8"/><rect x="58" y="74" width="8" height="8"/><rect x="74" y="74" width="8" height="8"/></g></svg>
+            <div>
+              <b data-t="qrDrop">Drop a photo or screenshot of the QR code here</b>
               <input type="file" id="qrFile" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/*">
               <label class="go" for="qrFile" data-t="qrChoose">Choose image</label>
+              <p data-t="qrPaste">You can also paste a screenshot (Ctrl+V).</p>
+              <p data-t="qrPrivacy">The image is read on this device and is never uploaded.</p>
             </div>
-            <p data-t="qrPaste">You can also paste a screenshot (Ctrl+V).</p>
-            <p data-t="qrPrivacy">The image is read on this device and is never uploaded.</p>
           </div>
         </div>
-      </div>
-      <div id="pane-mail" role="tabpanel" aria-labelledby="tab-mail" hidden>
-        <textarea id="headers" spellcheck="false" maxlength="500000" data-t-ph="mailPh" data-t-aria="mailLabel"></textarea>
-        <div class="row" style="margin-top:10px;justify-content:flex-end"><button class="go" id="goMail" type="submit" data-t="traceSender">Trace sender</button></div>
-      </div>
-      <p class="hint"><span data-t="tryLabel">Try a sample:</span> <button type="button" data-sample="link" data-t="sLink">phishing link</button> · <button type="button" data-sample="qr" data-t="sQr">fake payment QR</button> · <button type="button" data-sample="mail" data-t="sMail">spoofed email</button> · <button type="button" data-sample="safe" data-t="sSafe">safe link</button></p>
-      <p class="err" id="err" role="alert" hidden></p>
-    </form>
-  </div>
+        <div id="pane-mail" role="tabpanel" aria-labelledby="tab-mail" class="pane" hidden>
+          <label class="fieldlabel" for="headers" data-t="mailLabel">Email headers or full source</label>
+          <textarea id="headers" spellcheck="false" maxlength="500000" data-t-ph="mailPh"></textarea>
+          <button class="go" id="goMail" type="submit" data-t="traceSender">Trace sender</button>
+        </div>
+        <p class="err" id="err" role="alert" hidden></p>
+        <div class="samples"><span data-t="tryLabel">Try a sample:</span>
+          <button type="button" class="pill" data-sample="link" data-t="sLink">phishing link</button>
+          <button type="button" class="pill" data-sample="qr" data-t="sQr">fake payment QR</button>
+          <button type="button" class="pill" data-sample="mail" data-t="sMail">spoofed email</button>
+          <button type="button" class="pill" data-sample="safe" data-t="sSafe">safe link</button>
+        </div>
+      </form>
+
+      <section class="card board" id="board" aria-labelledby="boardTitle">
+        <div class="boardhead"><h2 id="boardTitle" data-t="boardTitle">Risk index</h2><p class="sample" id="sampleNote" data-t="sample" hidden></p></div>
+        <div class="readout">
+          <div class="num" id="num" aria-live="polite">0<small data-t="risk">/ 100 risk</small></div>
+          <div class="verdict" id="verdict"><b data-t="waiting">Waiting</b><span data-t="nothing">Nothing scanned yet</span></div>
+        </div>
+        <p class="action" id="action"></p>
+        <div class="scale" aria-hidden="true">
+          <div class="zones"><span class="z-low"></span><span class="z-caution"></span><span class="z-suspicious"></span><span class="z-danger"></span></div>
+          <div class="pointer" id="pointer"></div>
+          <div class="nums"><span>0</span><span>15</span><span>35</span><span>65</span><span>100</span></div>
+        </div>
+        <h3 class="legendtitle" data-t="legendLabel">What the numbers mean</h3>
+        <div class="legend" role="group" data-t-aria="legendLabel">
+          <button type="button" class="band b-low" data-band="low" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m7.8 12.3 2.9 2.9 5.6-6"/></svg><span><b data-t="zLow"></b><small>0–14</small></span></button>
+          <button type="button" class="band b-caution" data-band="caution" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4.5M12 17.2v.3"/></svg><span><b data-t="zCaution"></b><small>15–34</small></span></button>
+          <button type="button" class="band b-suspicious" data-band="suspicious" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 21.2 12 12 21.2 2.8 12z"/><path d="M12 8v5M12 15.8v.3"/></svg><span><b data-t="zSuspicious"></b><small>35–64</small></span></button>
+          <button type="button" class="band b-danger" data-band="danger" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.3 2.8h7.4l5.5 5.5v7.4l-5.5 5.5H8.3l-5.5-5.5V8.3z"/><path d="m9 9 6 6M15 9l-6 6"/></svg><span><b data-t="zDanger"></b><small>65–100</small></span></button>
+        </div>
+        <p class="legendinfo" id="legendInfo" aria-live="polite"></p>
+        <div class="conn">
+          <div class="status" id="status"><i></i><span data-t="statusChecking">Checking for live lookups…</span></div>
+          <div class="pq" id="pq" hidden><svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="6" width="9" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 6V4.5a2.5 2.5 0 0 1 5 0V6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span></span></div>
+        </div>
+      </section>
+    </div>
+  </section>
 
   <div class="results" id="results">
     <div class="wrap">
       <div class="banner" id="qrBanner" hidden></div>
+      <h2 class="sr" data-t="summary">Summary</h2>
+      <div class="tiles" id="tiles"></div>
 
       <div id="linkView" class="grid">
         <div>
-          <section class="block">
+          <section class="card block">
             <h2 data-t="clickTitle">If you click it</h2>
             <ol class="steps" id="outcome"></ol>
           </section>
-          <section class="block">
+          <section class="card block">
             <h2 id="whyTitle" data-t="why">Why it scored this way</h2>
             <div id="findings"></div>
           </section>
         </div>
         <div>
-          <section class="block">
+          <section class="card block">
             <h2 data-t="origin">Where it comes from</h2>
             <dl class="facts" id="source"></dl>
             <div id="live"></div>
@@ -123,13 +146,13 @@
 
       <div id="ipView" class="grid" hidden>
         <div>
-          <section class="block">
+          <section class="card block">
             <h2 data-t="ipTitle">Who this IP address belongs to</h2>
             <dl class="facts" id="ipFacts"></dl>
           </section>
         </div>
         <div>
-          <section class="block">
+          <section class="card block">
             <h2 data-t="ipAboutTitle">What an IP address can tell you</h2>
             <p class="note" data-t="ipNote"></p>
           </section>
@@ -138,18 +161,18 @@
 
       <div id="qrView" class="grid" hidden>
         <div>
-          <section class="block">
+          <section class="card block">
             <h2 data-t="qrResult">What this QR code does</h2>
             <dl class="facts" id="qrFacts"></dl>
             <p class="note warn" id="payNote" hidden data-t="payCompare"></p>
           </section>
-          <section class="block">
+          <section class="card block">
             <h2 data-t="warnings">Warning signs</h2>
             <div id="qrFindings"></div>
           </section>
         </div>
         <div>
-          <section class="block">
+          <section class="card block">
             <h2 data-t="qrContent">What the code contains</h2>
             <pre class="raw" id="qrRaw"></pre>
           </section>
@@ -158,22 +181,22 @@
 
       <div id="mailView" class="grid" hidden>
         <div>
-          <section class="block">
+          <section class="card block">
             <h2 data-t="sender">Who really sent it</h2>
             <div id="sender"></div>
           </section>
-          <section class="block">
+          <section class="card block">
             <h2 data-t="warnings">Warning signs</h2>
             <div id="mailFindings"></div>
           </section>
         </div>
         <div>
-          <section class="block">
+          <section class="card block">
             <h2 data-t="path">The path it took</h2>
-            <p class="hint" style="margin:-8px 0 16px" data-t="pathHint"></p>
+            <p class="hint" data-t="pathHint"></p>
             <ol class="hops" id="hops"></ol>
           </section>
-          <section class="block" id="mailLinksBlock" hidden>
+          <section class="card block" id="mailLinksBlock" hidden>
             <h2 data-t="linksInside">Links inside</h2>
             <div class="scroll"><table class="stack" id="mailLinks"></table></div>
           </section>
@@ -182,10 +205,10 @@
     </div>
   </div>
 
-  <div class="advice">
+  <section class="advice">
     <div class="wrap">
       <h2 data-t="whatToDo">What to do now</h2>
-      <div class="tips" id="tips"></div>
+      <ol class="tips" id="tips"></ol>
       <details class="clicked" id="clicked">
         <summary data-t="clicked">Already clicked, paid or typed something in?</summary>
         <ol id="clickedSteps"></ol>
@@ -194,20 +217,31 @@
         <div><h3 data-t="reportMy">In Malaysia</h3><dl id="reportMy"></dl></div>
         <div><h3 data-t="reportAny">Anywhere</h3><dl id="reportAny"></dl></div>
       </div>
-      <div class="copyrow" style="margin-top:24px">
+      <div class="copyrow">
         <button type="button" class="ghost" id="copyReport" data-t="copyReport">Copy report</button>
         <span data-t="copyReportHint"></span>
       </div>
     </div>
-  </div>
+  </section>
 
-  <div class="wrap history" id="historyBlock" hidden>
-    <div class="copyrow" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0" data-t="recent">Recent checks</h2><button type="button" class="ghost" id="clearHist" data-t="clear">Clear</button></div>
+  <section class="wrap quiz" id="quiz" aria-labelledby="quizTitle">
+    <div class="quizhead">
+      <div><h2 id="quizTitle" data-t="quizTitle">Test yourself: scam or safe?</h2><p class="lede" data-t="quizLede"></p></div>
+      <p class="quizscore" id="quizScore" aria-live="polite"></p>
+    </div>
+    <ol class="qcards" id="qcards"></ol>
+    <button type="button" class="ghost" id="quizAgain" data-t="quizAgain" hidden>Start again</button>
+  </section>
+
+  <section class="wrap history" id="historyBlock" aria-labelledby="recentTitle" hidden>
+    <div class="histhead"><h2 id="recentTitle" data-t="recent">Recent checks</h2><button type="button" class="ghost" id="clearHist" data-t="clear">Clear</button></div>
+    <h3 class="sr" data-t="histStats">Your checks so far</h3>
+    <ul class="histstats" id="histStats"></ul>
     <div class="hist" id="hist"></div>
-  </div>
+  </section>
 </main>
 
-<div class="wrap"><footer data-t="footer"></footer></div>
+<footer class="wrap" data-t="footer"></footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="analyzer.js"></script>

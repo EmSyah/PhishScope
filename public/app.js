@@ -51,6 +51,7 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
   let mode = 'link', live = null, sources = {}, lastErr = null;
   let lastLink = null, lastLive = null, liveState = 'off', liveError = '';
   let lastMail = null, mailIpInfo = null, lastQr = null, lastIp = null, sampleShown = false;
+  let curLvl = '', legendPick = null, quizAns = {};
 
   /* ---------- Language ---------- */
 
@@ -59,7 +60,7 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
     if (h === 'ms' || h === 'en') return h;
     const saved = store.get('phishscope.lang');
     if (saved === 'ms' || saved === 'en') return saved;
-    return (navigator.languages || [navigator.language || '']).some(l => /^ms\b/i.test(l)) ? 'ms' : 'en';
+    return 'ms'; // Malay first: the community this is made for
   }
 
   function setLang(lang, remember) {
@@ -83,6 +84,11 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
 
   /* ---------- Shared rendering ---------- */
 
+  const LEVELS = ['low', 'caution', 'suspicious', 'danger'];
+  const ZONE = { low: 'zLow', caution: 'zCaution', suspicious: 'zSuspicious', danger: 'zDanger' };
+  // The band icons live once in the legend markup; everything else reuses them.
+  const icon = (lvl, cls = '') => { const i = document.querySelector(`.b-${lvl} .ic`); return i ? i.outerHTML.replace('class="ic"', `class="ic ${cls}"`) : ''; };
+
   function setMeter(score, lvl, sub) {
     $('num').innerHTML = `${esc(score)}<small>${esc(T.ui('risk'))}</small>`;
     $('pointer').style.left = Math.max(0, Math.min(100, score)) + '%';
@@ -90,8 +96,26 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
     const [title, deflt] = T.verdict(lvl);
     $('pointer').style.visibility = '';
     v.className = 'verdict ' + lvl;
-    v.innerHTML = `<b>${esc(title)}</b><span>${esc(sub || deflt)}</span>`;
+    v.innerHTML = `${icon(lvl)}<div><b>${esc(title)}</b><span>${esc(sub || deflt)}</span></div>`;
+    curLvl = lvl;
+    $('action').textContent = T.ui('act.' + lvl);
+    renderLegend();
   }
+
+  function renderLegend() {
+    const show = legendPick || curLvl;
+    for (const b of document.querySelectorAll('.band')) {
+      b.setAttribute('aria-pressed', String(b.dataset.band === show));
+      const here = b.querySelector('.here');
+      if (here) here.remove();
+      if (b.dataset.band === curLvl) b.querySelector('span').insertAdjacentHTML('beforeend', `<small class="here">${esc(T.ui('youAreHere'))}</small>`);
+    }
+    $('legendInfo').textContent = show ? T.ui('band.' + show) : T.ui('legendHint');
+  }
+
+  const tile = (k, v, sub, cls = '') => v ? `<div class="tile ${cls}"><span>${esc(k)}</span><b>${esc(v)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>` : '';
+  const lookupText = state => T.ui(state === 'loading' ? 'tPending' : 'tOffline');
+  const whereOf = g => g.private ? T.ui('privateNet') : g.cdn ? T.ui('behindCdn', { cdn: g.cdn }) : place(g) || countryName(g.net && g.net.country) || '—';
 
   function findingsHTML(list, emptyText) {
     if (!list.length) return `<p class="empty">${esc(emptyText)}</p>`;
@@ -133,10 +157,11 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
   function showErr(code) { lastErr = code; const e = $('err'); e.textContent = code ? T.err(code) : ''; e.hidden = !code; }
 
   function showView(v) {
+    legendPick = null;
     $('linkView').hidden = v !== 'link'; $('mailView').hidden = v !== 'mail'; $('qrView').hidden = v !== 'qr'; $('ipView').hidden = v !== 'ip';
   }
 
-  function scrollToResults() { $('results').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth' }); }
+  function scrollToResults() { $('board').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth' }); }
 
   /* ---------- Link ---------- */
 
@@ -236,6 +261,16 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
       factT(T.ui('conn'), r.scheme === 'https' ? T.ui('encrypted') : r.scheme === 'http' ? T.ui('notEncrypted') : r.scheme) +
       fact(T.ui('safeCopy'), `<div class="copyrow"><code>${esc(r.defanged)}</code>${copyBtn(r.defanged, 'linkCopied')}</div>`);
     renderLive();
+    let where = lookupText(liveState), whereSub = '', age = lookupText(liveState), ageSub = '', ageCls = '';
+    if (lastLive) {
+      const h = lastLive.hosting || {}, w = lastLive.whois || {};
+      where = h.error && !h.country ? '—' : whereOf(h); whereSub = (h.net && h.net.org) || h.org || '';
+      if (w.ageDays != null) { age = w.ageDays < 365 ? T.ui('ageDays', { n: w.ageDays }) : T.ui('ageYears', { n: Math.floor(w.ageDays / 365) }); ageSub = fmtDate(w.created); ageCls = w.ageDays < 180 ? 'bad' : ''; }
+      else age = '—';
+    }
+    $('tiles').innerHTML = tile(T.ui('tOwner'), r.registered || r.host || '—', r.shownHost !== r.host ? r.shownHost : '') +
+      (/^https?$/.test(r.scheme) ? tile(T.ui('tWhere'), where, whereSub) + tile(T.ui('tAge'), age, ageSub, ageCls) : '') +
+      tile(T.ui('tConn'), r.scheme === 'https' ? T.ui('tHttps') : r.scheme === 'http' ? T.ui('tHttp') : r.scheme, '', r.scheme === 'https' ? 'good' : 'bad');
   }
 
   function renderLive() {
@@ -328,6 +363,12 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
       <b>${esc(h.helo || T.ui('unknown'))}</b>${h.ips.length ? ` <span class="mono">[${esc(h.ips.join(', '))}]</span>` : ''}
       <small>${esc(T.ui('handedTo', { x: h.by || T.ui('unknown') }))}${h.date ? ' · ' + esc(h.date) : ''}</small></li>`).join('')
       : `<li><small>${esc(T.ui('noReceived'))}</small></li>`;
+    const passed = [m.spf, m.dkim, m.dmarc].filter(v => /pass/.test(v || '')).length;
+    const worst = m.links.reduce((a, b) => !a || b.r.score > a.r.score ? b : a, null);
+    $('tiles').innerHTML = tile(T.ui('tSender'), m.senderIp || '—') +
+      (m.senderIp ? tile(T.ui('tWhere'), g ? whereOf(g) : lookupText(live ? 'loading' : 'off'), g && ((g.net && g.net.org) || g.org)) : '') +
+      tile(T.ui('tChecks'), T.ui('tChecksV', { n: passed }), '', passed === 3 ? 'good' : passed < 2 ? 'bad' : '') +
+      tile(T.ui('tLinks'), String(m.links.length), worst ? `${worst.r.registered} · ${worst.r.score}/100` : '', worst && worst.r.score >= 65 ? 'bad' : '');
     $('mailLinksBlock').hidden = !m.links.length;
     $('mailLinks').innerHTML = `<thead><tr><th>${esc(T.ui('thLink'))}</th><th>${esc(T.ui('thOwner'))}</th><th>${esc(T.ui('thRisk'))}</th><th><span class="sr">${esc(T.ui('scan'))}</span></th></tr></thead><tbody>${m.links.map((x, i) =>
       `<tr><td><code>${esc(x.r.defanged)}</code></td><td>${esc(x.r.registered)}</td><td class="n">${esc(x.r.score)} <span class="lvl ${esc(x.r.level)}">${esc(T.verdict(x.r.level)[0])}</span></td>
@@ -354,7 +395,11 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
     $('num').innerHTML = `<small>${esc(T.ui('ipNoScore'))}</small>`;
     $('pointer').style.visibility = 'hidden';
     $('verdict').className = 'verdict';
-    $('verdict').innerHTML = `<b>${esc(T.ui('ipVerdict'))}</b><span>${esc(info && info.net && info.net.org || ip)}</span>`;
+    $('verdict').innerHTML = `<div><b>${esc(T.ui('ipVerdict'))}</b><span>${esc(info && info.net && info.net.org || ip)}</span></div>`;
+    curLvl = ''; $('action').textContent = T.ui('act.ip'); renderLegend();
+    const g = info || {};
+    $('tiles').innerHTML = tile(T.ui('ipAddr'), ip) + tile(T.ui('tWhere'), info ? whereOf(g) : lookupText(live ? 'loading' : 'off')) +
+      tile(T.ui('tNetwork'), (g.net && g.net.org) || g.org || '', g.asn ? 'AS' + g.asn : '');
     $('sampleNote').hidden = true;
     let rows = fact(T.ui('ipAddr'), `<span class="big mono">${esc(ip)}</span>`);
     if (info) rows += ipRows(info) + (info.reverse ? fact(T.ui('reverseDns'), `<code>${esc(info.reverse)}</code>`) : '');
@@ -426,6 +471,9 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
       rows += factT(T.ui('coin'), d.coin) + fact(T.ui('coinAddr'), `<code>${esc(d.address)}</code>`);
     }
     $('qrFacts').innerHTML = rows;
+    $('tiles').innerHTML = tile(T.ui('tType'), T.ui('kinds.' + c.kind)) +
+      (c.kind === 'payment' ? tile(T.ui('payTo'), d.merchant || '—', [d.city, countryName(d.country)].filter(Boolean).join(', ')) +
+        (d.upi ? '' : tile(T.ui('payCheck'), T.ui(d.crcOk ? 'payCheckOk' : 'payCheckBad'), '', d.crcOk ? 'good' : 'bad')) : '');
     $('payNote').hidden = c.kind !== 'payment';
     $('qrFindings').innerHTML = findingsHTML(c.findings, T.ui('none'));
     // WhatsApp and login codes are secrets: show only the start.
@@ -440,7 +488,7 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
     else if (lastMail && lastMail.links && lastMail.links.length) link = lastMail.links.reduce((a, b) => b.r.score > a.r.score ? b : a).r;
     const qr = lastQr && !lastLink ? lastQr : lastQr ? { ...lastQr, score: Math.max(lastQr.score, link ? link.score : 0) } : null;
     const ids = P.advice(link, lastMail, qr);
-    $('tips').innerHTML = ids.map(id => { const [t, d] = T.advice(id); return `<div class="tip"><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`; }).join('');
+    $('tips').innerHTML = ids.map(id => { const [t, d] = T.advice(id); return `<li class="tip"><h3>${esc(t)}</h3><p>${esc(d)}</p></li>`; }).join('');
   }
 
   function renderStatic() {
@@ -449,13 +497,14 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
     $('reportMy').innerHTML = dl(T.raw('reportsMy'));
     $('reportAny').innerHTML = dl(T.raw('reportsAny'));
     renderHist();
+    renderQuiz();
   }
 
   function renderBanner() {
     const b = $('qrBanner');
     if (lastLink && lastQr) {
       b.hidden = false;
-      b.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="6" height="6"/><rect x="12" y="2" width="6" height="6"/><rect x="2" y="12" width="6" height="6"/></g><rect x="12" y="12" width="6" height="6" fill="#ff4f00"/></svg><span>${esc(T.ui('qrFromQr'))}</span>`;
+      b.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="6" height="6"/><rect x="12" y="2" width="6" height="6"/><rect x="2" y="12" width="6" height="6"/></g><rect x="12" y="12" width="6" height="6" fill="currentColor"/></svg><span>${esc(T.ui('qrFromQr'))}</span>`;
     } else b.hidden = true;
   }
 
@@ -522,7 +571,39 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
     const list = loadHist();
     $('historyBlock').hidden = !list.length;
     const kind = k => T.ui(k === 'mail' ? 'kMail' : k === 'qr' ? 'kQr' : k === 'ip' ? 'kIp' : 'kLink');
-    $('hist').innerHTML = list.map((x, i) => `<button type="button" data-hist="${i}"><span>${esc(kind(x.kind))}${x.score == null ? '' : ` · ${esc(x.score)}/100`} · ${esc(new Date(x.t).toLocaleDateString(T.lang === 'ms' ? 'ms-MY' : 'en-GB'))}</span><b>${esc(x.label)}</b></button>`).join('');
+    const lv = x => x.score == null ? '' : P.level(x.score);
+    $('histStats').innerHTML = LEVELS.map(l => `<li>${icon(l, 't-' + l)}<b>${list.filter(x => lv(x) === l).length}</b><span>${esc(T.ui(ZONE[l]))}</span></li>`).join('');
+    $('hist').innerHTML = list.map((x, i) => `<button type="button" data-hist="${i}">${lv(x) ? icon(lv(x), 't-' + lv(x)) : ''}<span><small>${esc(kind(x.kind))}${x.score == null ? '' : ` · ${esc(x.score)}/100 ${esc(T.ui(ZONE[lv(x)]))}`} · ${esc(new Date(x.t).toLocaleDateString(T.lang === 'ms' ? 'ms-MY' : 'en-GB'))}</small><b>${esc(x.label)}</b></span></button>`).join('');
+  }
+
+  /* ---------- Practice quiz ---------- */
+
+  // Each answer comes from the analyzer itself, so the quiz can never disagree with the checker.
+  const QUIZ = [['q1', 'https://maybank2u-secure-centre.co/login'], ['q2', 'https://www.hasil.gov.my/'], ['q3', 'https://poslaju-parcel.track-my.top/bayar'],
+    ['q4', 'https://www.jpj.gov.my/'], ['q5', 'http://jpj-saman.online/semak'], ['q6', 'https://www.maybank2u.com.my/']];
+  function renderQuiz() {
+    let right = 0;
+    $('qcards').innerHTML = QUIZ.map(([q, url], i) => {
+      const r = P.analyzeUrl(url), truth = r.score >= 35 ? 'scam' : 'safe', pick = quizAns[i];
+      const ok = pick === truth; if (pick && ok) right++;
+      const why = truth === 'scam' && r.findings[0] ? T.finding(r.findings[0])[0] + '.' : T.ui('quizRealOwner', { o: r.registered });
+      return `<li class="qcard${pick ? (ok ? ' right' : ' wrong') : ''}"><p class="qmsg">${esc(T.ui('quiz.' + q))}<code>${esc(url)}</code></p>
+        <div class="qbtns">${['safe', 'scam'].map(a => `<button type="button" data-quiz="${i}" data-pick="${a}"${pick ? ' disabled' : ''}${pick === a ? ' class="picked"' : ''}>${esc(T.ui(a === 'safe' ? 'quizSafe' : 'quizScam'))}</button>`).join('')}</div>
+        ${pick ? `<p class="qres" aria-live="polite"><b>${icon(ok ? 'low' : 'danger')}${esc(T.ui(ok ? 'quizRight' : 'quizWrong'))}</b> ${esc(why)} ${esc(T.ui('quizWas', { s: r.score, v: T.verdict(r.level)[0] }))}</p>
+        <button type="button" class="ghost" data-quizscan="${i}">${esc(T.ui('quizCheck'))}</button>` : ''}</li>`;
+    }).join('');
+    const n = Object.keys(quizAns).length;
+    $('quizScore').textContent = n ? T.ui('quizScore', { n: right, t: QUIZ.length }) : '';
+    $('quizAgain').hidden = !n;
+  }
+
+  /* ---------- Text size ---------- */
+
+  function setSize(n, remember) {
+    n = ['1', '2', '3'].includes(String(n)) ? String(n) : '1';
+    document.documentElement.dataset.size = n;
+    for (const b of document.querySelectorAll('[data-size]')) b.setAttribute('aria-pressed', String(b.dataset.size === n));
+    if (remember) store.set('phishscope.size', n);
   }
 
   /* ---------- Live lookups and connection status ---------- */
@@ -593,6 +674,11 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
       else if (x.kind === 'qr') { setMode('qr'); handleQrText(x.input, { scroll: true }); }
       else { setMode('link'); $('url').value = x.input; scanLink(x.input, { scroll: true }); }
     }
+    else if (t.dataset.size) setSize(t.dataset.size, true);
+    else if (t.dataset.band) { legendPick = t.dataset.band; renderLegend(); }
+    else if (t.dataset.pick) { quizAns[+t.dataset.quiz] = t.dataset.pick; renderQuiz(); }
+    else if (t.dataset.quizscan) { const u = QUIZ[+t.dataset.quizscan][1]; setMode('link'); $('url').value = u; scanLink(u); $('board').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth' }); }
+    else if (t.id === 'quizAgain') { quizAns = {}; renderQuiz(); $('qcards').querySelector('button').focus(); }
     else if (t.id === 'copyReport') copy(report(), T.ui('reportCopied'));
     else if (t.id === 'clearHist') { store.del(KEY); renderHist(); }
   });
@@ -631,6 +717,7 @@ Jejak bayaran balik anda di bit.ly/3pPx9Qa`,
   addEventListener('claude:export', e => e.detail.setRows('#hist', loadHist().map(x => ({ Type: x.kind, Item: x.label, Risk: x.score == null ? '' : x.score + '/100', Checked: new Date(x.t).toLocaleString() }))));
 
   async function start(saved) {
+    setSize(store.get('phishscope.size'), false);
     setLang(saved && saved.lang || pickLang(), false);
     const liveReady = checkLive();
     checkPq();

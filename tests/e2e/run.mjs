@@ -31,7 +31,24 @@ const run = async () => {
   page.on('dialog', d => { problems.push('dialog opened: ' + d.message()); d.dismiss(); });
   await page.goto(BASE);
   await page.waitForFunction(() => /\d/.test(document.querySelector('#num').textContent));
+  await step('opens in Bahasa Melayu for a first visit', async () => {
+    assert.equal(await page.locator('h1').innerText(), 'Semak pautan sebelum anda klik.');
+  });
+  await page.goto(BASE + '#en');
+  await page.waitForFunction(() => /\d/.test(document.querySelector('#num').textContent));
   const shot = async n => SHOTS && page.screenshot({ path: path.join(SHOTS, n + '.png'), fullPage: true });
+
+  await step('legend, text size and quiz respond', async () => {
+    await page.click('.band[data-band=low]');
+    assert.equal(await page.getAttribute('.band[data-band=low]', 'aria-pressed'), 'true');
+    assert.match(await page.locator('#legendInfo').innerText(), /real websites/i);
+    await page.click('[data-size="3"]');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize), '22.4px');
+    await page.click('[data-size="1"]');
+    await page.click('[data-quiz="0"][data-pick="scam"]');
+    assert.match(await page.locator('#quizScore').innerText(), /1 of 6 right/);
+    assert.ok(await page.locator('#tiles .tile').count() >= 2);
+  });
 
   await step('loads with a sample and no errors', async () => {
     assert.equal(await page.locator('#sampleNote').isVisible(), true);
