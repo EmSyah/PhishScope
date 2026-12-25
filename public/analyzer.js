@@ -145,7 +145,12 @@
         (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
     }
     const v = ip.toLowerCase().replace(/^\[|\]$/g, '');
-    return v === '::1' || v === '::' || /^f[cd]/.test(v) || /^fe[89ab]/.test(v) || v.startsWith('::ffff:') && isPrivateIP(v.slice(7));
+    if (v === '::1' || v === '::' || /^f[cd]/.test(v) || /^fe[89ab]/.test(v)) return true;
+    // IPv4-mapped addresses route to the embedded v4, and URL parsing may hand us the hex form
+    // (::ffff:a9fe:a9fe) as well as dotted (::ffff:169.254.169.254), so check the embedded v4 either way.
+    const m = v.match(/^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/) || v.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (m) return isPrivateIP(m[2] ? `${parseInt(m[1], 16) >> 8}.${parseInt(m[1], 16) & 255}.${parseInt(m[2], 16) >> 8}.${parseInt(m[2], 16) & 255}` : m[1]);
+    return false;
   }
 
   function registeredDomain(host) {
