@@ -129,6 +129,8 @@ test('links are pulled out of message text', () => {
 });
 
 test('private address detection', () => {
-  for (const ip of ['10.1.2.3', '127.0.0.1', '192.168.0.1', '172.16.5.5', '169.254.1.1', '100.64.0.1', '::1', 'fe80::1', 'fd00::1', '::ffff:10.0.0.1']) assert.ok(A.isPrivateIP(ip), ip);
+  for (const ip of ['10.1.2.3', '127.0.0.1', '192.168.0.1', '172.16.5.5', '169.254.1.1', '100.64.0.1', '::1', 'fe80::1', 'fd00::1', '::ffff:10.0.0.1',
+    // IPv4-mapped in hex form, as the URL parser normalises [::ffff:169.254.169.254] — must not slip past SSRF guard.
+    '::ffff:a9fe:a9fe', '::ffff:a00:1', new URL('http://[::ffff:169.254.169.254]/').hostname.replace(/^\[|\]$/g, '')]) assert.ok(A.isPrivateIP(ip), ip);
   for (const ip of ['8.8.8.8', '185.220.101.45', '2606:4700::1111']) assert.ok(!A.isPrivateIP(ip), ip);
 });
